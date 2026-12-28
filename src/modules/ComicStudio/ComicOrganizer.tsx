@@ -10,8 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import type { ComicMeta, ComicPage } from '../../types';
+import { useI18n } from '../../i18n';
 import { DropZone } from '../../components/DropZone';
-import { getRoleLabel } from '../../utils/fileHelpers';
 
 interface ComicOrganizerProps {
   pages: ComicPage[];
@@ -25,19 +25,26 @@ interface ComicOrganizerProps {
   onClearAll: () => void;
 }
 
-function getSpreadInfo(idx: number, total: number, rtl: boolean): string {
-  if (idx === 0) return 'Couverture seule';
-  if (idx === total - 1 && total >= 3 && total % 2 === 0) return '4e de couv. seule';
+function getSpreadInfo(
+  idx: number,
+  total: number,
+  rtl: boolean,
+  t: (fr: string, en: string) => string
+): string {
+  if (idx === 0) return t('Couverture seule', 'Cover only');
+  if (idx === total - 1 && total >= 3 && total % 2 === 0) {
+    return t('4e de couv. seule', 'Back cover only');
+  }
   const spreadNum = Math.ceil(idx / 2);
   const isFirstInSpread = idx % 2 === 1;
   const side = rtl
     ? isFirstInSpread
-      ? 'Droite'
-      : 'Gauche'
+      ? t('Droite', 'Right')
+      : t('Gauche', 'Left')
     : isFirstInSpread
-      ? 'Gauche'
-      : 'Droite';
-  return `Double-page ${spreadNum} · ${side}`;
+      ? t('Gauche', 'Left')
+      : t('Droite', 'Right');
+  return t(`Double-page ${spreadNum} · ${side}`, `Spread ${spreadNum} · ${side}`);
 }
 
 export function ComicOrganizer({
@@ -51,6 +58,7 @@ export function ComicOrganizer({
   onSortByName,
   onClearAll,
 }: ComicOrganizerProps) {
+  const { t } = useI18n();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -79,13 +87,26 @@ export function ComicOrganizer({
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxIdx, pages.length]);
 
+  const getLocalizedRoleLabel = (idx: number, total: number): string => {
+    if (idx === 0) return t('Couverture', 'Cover');
+    if (idx === total - 1 && total >= 3) return t('4e de couv.', 'Back cover');
+    return t(`Page ${idx}`, `Page ${idx}`);
+  };
+
   const paddedCount = Math.ceil(pages.length / 4) * 4;
+  const blankCount = paddedCount - pages.length;
   const bookletSummary =
     pages.length === 0
-      ? '0 page'
+      ? t('0 page', '0 pages')
       : pages.length % 4 === 0
-        ? `${pages.length} pages · Multiple de 4 parfait pour livret A5`
-        : `${pages.length} pages · Livret A5 : ${paddedCount} pages (${paddedCount - pages.length} page${paddedCount - pages.length > 1 ? 's' : ''} blanche${paddedCount - pages.length > 1 ? 's' : ''} auto)`;
+        ? t(
+            `${pages.length} pages · Multiple de 4 parfait pour livret A5`,
+            `${pages.length} pages · Perfect multiple of 4 for A5 booklet`
+          )
+        : t(
+            `${pages.length} pages · Livret A5 : ${paddedCount} pages (${blankCount} page${blankCount > 1 ? 's' : ''} blanche${blankCount > 1 ? 's' : ''} auto)`,
+            `${pages.length} pages · A5 Booklet: ${paddedCount} pages (${blankCount} auto blank page${blankCount > 1 ? 's' : ''})`
+          );
 
   const handleClearClick = () => {
     if (!confirmClear) {
@@ -116,26 +137,26 @@ export function ComicOrganizer({
             type="text"
             value={meta.title}
             onChange={(e) => onMetaChange({ ...meta, title: e.target.value })}
-            placeholder="Titre de la BD"
-            aria-label="Titre de la BD"
+            placeholder={t('Titre de la BD', 'Comic title')}
+            aria-label={t('Titre de la BD', 'Comic title')}
             className="w-52 px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink focus:outline-none focus:border-ui-accent"
           />
           <input
             type="text"
             value={meta.badge}
             onChange={(e) => onMetaChange({ ...meta, badge: e.target.value })}
-            placeholder="Badge (ex: TOME 1)"
-            aria-label="Badge de la BD"
+            placeholder={t('Badge (ex: TOME 1)', 'Badge (e.g. VOL. 1)')}
+            aria-label={t('Badge de la BD', 'Comic badge')}
             className="w-32 px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink focus:outline-none focus:border-ui-accent"
           />
           <select
             value={meta.rtl ? 'rtl' : 'ltr'}
             onChange={(e) => onMetaChange({ ...meta, rtl: e.target.value === 'rtl' })}
-            aria-label="Sens de lecture"
+            aria-label={t('Sens de lecture', 'Reading direction')}
             className="px-3 py-2 text-sm font-medium rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink focus:outline-none focus:border-ui-accent cursor-pointer"
           >
-            <option value="ltr">BD / Comics (G → D)</option>
-            <option value="rtl">Manga (D → G)</option>
+            <option value="ltr">{t('BD / Comics (G → D)', 'Comics (L → R)')}</option>
+            <option value="rtl">{t('Manga (D → G)', 'Manga (R → L)')}</option>
           </select>
         </div>
 
@@ -146,24 +167,27 @@ export function ComicOrganizer({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold ui-btn-primary cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
-            Ajouter fichiers
+            {t('Ajouter fichiers', 'Add files')}
           </button>
 
           <button
             type="button"
             onClick={() => onInsertBlankPage()}
-            title="Insérer une page blanche (utile pour aligner une double-page)"
+            title={t(
+              'Insérer une page blanche (utile pour aligner une double-page)',
+              'Insert a blank page (useful to align a spread)'
+            )}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink transition-colors cursor-pointer whitespace-nowrap"
           >
             <FilePlus2 className="w-4 h-4" />
-            Page blanche
+            {t('Page blanche', 'Blank page')}
           </button>
 
           <button
             type="button"
             onClick={onSortByName}
             disabled={pages.length < 2}
-            title="Trier par nom de fichier (A→Z)"
+            title={t('Trier par nom de fichier (A→Z)', 'Sort by filename (A→Z)')}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
           >
             <ArrowDownAZ className="w-4 h-4" />
@@ -174,7 +198,11 @@ export function ComicOrganizer({
             type="button"
             onClick={handleClearClick}
             disabled={pages.length === 0}
-            title={confirmClear ? 'Cliquez à nouveau pour confirmer' : 'Vider toutes les pages'}
+            title={
+              confirmClear
+                ? t('Cliquez à nouveau pour confirmer', 'Click again to confirm')
+                : t('Vider toutes les pages', 'Clear all pages')
+            }
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
               confirmClear
                 ? 'border-rose-500 bg-rose-600 text-white hover:bg-rose-700'
@@ -182,7 +210,7 @@ export function ComicOrganizer({
             }`}
           >
             <Trash2 className="w-4 h-4" />
-            {confirmClear ? 'Confirmer ?' : 'Vider'}
+            {confirmClear ? t('Confirmer ?', 'Confirm?') : t('Vider', 'Clear')}
           </button>
 
           <input
@@ -201,19 +229,28 @@ export function ComicOrganizer({
 
       {pages.length === 0 ? (
         <DropZone
-          title="Glissez-déposez vos images, un dossier, un .CBZ ou un PDF"
-          description="Importez vos planches dans n'importe quel ordre : réorganisez-les librement par glisser-déposer, feuilletez votre BD en 3D, exportez en HTML autonome / CBZ / PDF ou imprimez en livret A5."
+          title={t(
+            'Glissez-déposez vos images, un dossier, un .CBZ ou un PDF',
+            'Drag & drop your images, a folder, a .CBZ, or a PDF'
+          )}
+          description={t(
+            "Importez vos planches dans n'importe quel ordre : réorganisez-les librement par glisser-déposer, feuilletez votre BD en 3D, exportez en HTML autonome / CBZ / PDF ou imprimez en livret A5.",
+            'Import your pages in any order: freely reorder them via drag & drop, flip through your comic in 3D, export as standalone HTML / CBZ / PDF, or print as an A5 booklet.'
+          )}
           accept="image/*,.cbz,.pdf,application/pdf"
           multiple
           allowFolder
-          primaryButtonLabel="Importer images, CBZ ou PDF"
+          primaryButtonLabel={t('Importer images, CBZ ou PDF', 'Import images, CBZ, or PDF')}
           onFiles={onAddFiles}
         />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ui-ink-muted">
             <span>
-              Glissez-déposez les vignettes pour réordonner · Les repères indiquent l’appairage en double-page.
+              {t(
+                'Glissez-déposez les vignettes pour réordonner · Les repères indiquent l’appairage en double-page.',
+                'Drag & drop thumbnails to reorder · Labels show double-page spread pairing.'
+              )}
             </span>
             <span className="font-mono-num font-medium text-ui-accent-text">
               {bookletSummary}
@@ -222,8 +259,8 @@ export function ComicOrganizer({
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4 items-start">
             {pages.map((page, idx) => {
-              const role = getRoleLabel(idx, pages.length);
-              const spreadInfo = getSpreadInfo(idx, pages.length, meta.rtl);
+              const role = getLocalizedRoleLabel(idx, pages.length);
+              const spreadInfo = getSpreadInfo(idx, pages.length, meta.rtl, t);
               const isDragging = dragIndex === idx;
               const isTarget = dragOverIndex === idx && dragIndex !== null && dragIndex !== idx;
 
@@ -288,8 +325,8 @@ export function ComicOrganizer({
                           e.stopPropagation();
                           setLightboxIdx(idx);
                         }}
-                        title="Aperçu en grand"
-                        aria-label={`Aperçu en grand de ${role}`}
+                        title={t('Aperçu en grand', 'Large preview')}
+                        aria-label={t(`Aperçu en grand de ${role}`, `Large preview of ${role}`)}
                         className="w-7 h-7 rounded-md bg-slate-950/80 hover:bg-ui-accent hover:text-ui-accent-fg text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -300,8 +337,8 @@ export function ComicOrganizer({
                           e.stopPropagation();
                           onRemovePage(idx);
                         }}
-                        title="Retirer cette page"
-                        aria-label={`Retirer ${role}`}
+                        title={t('Retirer cette page', 'Remove this page')}
+                        aria-label={t(`Retirer ${role}`, `Remove ${role}`)}
                         className="w-7 h-7 rounded-md bg-slate-950/80 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -318,10 +355,13 @@ export function ComicOrganizer({
                         e.stopPropagation();
                         onInsertBlankPage(idx);
                       }}
-                      title="Insérer une page blanche juste après celle-ci"
+                      title={t(
+                        'Insérer une page blanche juste après celle-ci',
+                        'Insert a blank page right after this one'
+                      )}
                       className="hover:text-ui-accent-text font-semibold cursor-pointer shrink-0"
                     >
-                      + blanc
+                      {t('+ blanc', '+ blank')}
                     </button>
                   </div>
 
@@ -340,8 +380,8 @@ export function ComicOrganizer({
                           e.stopPropagation();
                           onMovePage(idx, idx - 1);
                         }}
-                        title="Déplacer à gauche"
-                        aria-label="Déplacer à gauche"
+                        title={t('Déplacer à gauche', 'Move left')}
+                        aria-label={t('Déplacer à gauche', 'Move left')}
                         className="p-1 rounded border border-ui-border-strong bg-ui-surface text-ui-ink hover:border-ui-accent disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
@@ -353,8 +393,8 @@ export function ComicOrganizer({
                           e.stopPropagation();
                           onMovePage(idx, idx + 1);
                         }}
-                        title="Déplacer à droite"
-                        aria-label="Déplacer à droite"
+                        title={t('Déplacer à droite', 'Move right')}
+                        aria-label={t('Déplacer à droite', 'Move right')}
                         className="p-1 rounded border border-ui-border-strong bg-ui-surface text-ui-ink hover:border-ui-accent disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ChevronRight className="w-3.5 h-3.5" />
@@ -372,7 +412,7 @@ export function ComicOrganizer({
               className="aspect-[2/3] rounded-xl border-2 border-dashed border-ui-border-strong hover:border-ui-accent bg-ui-surface-muted/70 flex flex-col items-center justify-center gap-2 p-4 text-center text-ui-ink-muted hover:text-ui-accent-text transition-colors cursor-pointer"
             >
               <Plus className="w-7 h-7" />
-              <span className="text-xs font-semibold">Ajouter des pages</span>
+              <span className="text-xs font-semibold">{t('Ajouter des pages', 'Add pages')}</span>
             </button>
           </div>
         </>
@@ -386,7 +426,7 @@ export function ComicOrganizer({
         >
           <div className="fixed top-4 inset-x-4 flex items-center justify-between pointer-events-none">
             <span className="pointer-events-auto px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 text-xs font-semibold text-slate-100">
-              {getRoleLabel(lightboxIdx, pages.length)} · {lightboxPage.name} ({lightboxPage.w}×
+              {getLocalizedRoleLabel(lightboxIdx, pages.length)} · {lightboxPage.name} ({lightboxPage.w}×
               {lightboxPage.h})
             </span>
             <button
@@ -395,13 +435,14 @@ export function ComicOrganizer({
               className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ui-btn-primary cursor-pointer"
             >
               <X className="w-4 h-4" />
-              Fermer
+              {t('Fermer', 'Close')}
             </button>
           </div>
 
           <button
             type="button"
             disabled={lightboxIdx <= 0}
+            aria-label={t('Page précédente', 'Previous page')}
             onClick={(e) => {
               e.stopPropagation();
               setLightboxIdx((i) => (i !== null && i > 0 ? i - 1 : i));
@@ -421,6 +462,7 @@ export function ComicOrganizer({
           <button
             type="button"
             disabled={lightboxIdx >= pages.length - 1}
+            aria-label={t('Page suivante', 'Next page')}
             onClick={(e) => {
               e.stopPropagation();
               setLightboxIdx((i) => (i !== null && i < pages.length - 1 ? i + 1 : i));

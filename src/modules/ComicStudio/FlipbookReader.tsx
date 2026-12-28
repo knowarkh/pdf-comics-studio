@@ -14,8 +14,8 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import type { ComicMeta, ComicPage } from '../../types';
+import { useI18n } from '../../i18n';
 import { playFlipSound } from '../../utils/audio';
-import { getRoleLabel } from '../../utils/fileHelpers';
 
 interface FlipbookReaderProps {
   isActive: boolean;
@@ -27,6 +27,7 @@ interface FlipbookReaderProps {
 type BookSlot = ComicPage | { spacer: true; id: string };
 
 export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: FlipbookReaderProps) {
+  const { t } = useI18n();
   const stageRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const zoomBackdropRef = useRef<HTMLDivElement>(null);
@@ -287,16 +288,25 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
     return list;
   }, [pages, singleMode, currentSingle, currentSheet, totalSheets, bookPages, meta.rtl]);
 
+  const getLocalizedRoleLabel = (idx: number, total: number): string => {
+    if (idx === 0) return t('Couverture', 'Cover');
+    if (idx === total - 1 && total >= 3) return t('4e de couv.', 'Back cover');
+    return t(`Page ${idx}`, `Page ${idx}`);
+  };
+
   if (pages.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-4">
         <BookOpen className="w-12 h-12 text-ui-ink-muted/60" />
         <div className="space-y-1">
           <h3 className="text-base font-bold text-ui-ink">
-            Aucune page à feuilleter
+            {t('Aucune page à feuilleter', 'No pages to flip through')}
           </h3>
           <p className="text-sm text-ui-ink-muted max-w-md">
-            Importez d’abord vos images, un dossier, un fichier .CBZ ou un PDF dans l’onglet Organiser.
+            {t(
+              'Importez d’abord vos images, un dossier, un fichier .CBZ ou un PDF dans l’onglet Organiser.',
+              'First import your images, a folder, a .CBZ archive, or a PDF in the Organize tab.'
+            )}
           </p>
         </div>
         <button
@@ -304,7 +314,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
           onClick={onGoToOrganize}
           className="px-4 py-2 rounded-lg text-sm font-semibold ui-btn-primary cursor-pointer"
         >
-          Aller dans Organiser
+          {t('Aller dans Organiser', 'Go to Organize')}
         </button>
       </div>
     );
@@ -317,16 +327,19 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
 
   let pageLabel: string;
   if (singleMode) {
-    pageLabel = `${getRoleLabel(currentSingle, pages.length)} (${currentSingle + 1}/${pages.length})`;
+    pageLabel = `${getLocalizedRoleLabel(currentSingle, pages.length)} (${currentSingle + 1}/${pages.length})`;
   } else if (currentSheet === 0) {
-    pageLabel = 'Couverture';
+    pageLabel = t('Couverture', 'Cover');
   } else if (currentSheet === totalSheets) {
-    pageLabel = '4e de couverture';
+    pageLabel = t('4e de couverture', 'Back cover');
   } else {
     const p1 = currentSheet * 2 - 1;
     const p2 = currentSheet * 2;
     const secondSlot = bookPages[p2];
-    pageLabel = secondSlot && 'spacer' in secondSlot ? `Page ${p1}` : `Pages ${p1} – ${p2}`;
+    pageLabel =
+      secondSlot && 'spacer' in secondSlot
+        ? t(`Page ${p1}`, `Page ${p1}`)
+        : t(`Pages ${p1} – ${p2}`, `Pages ${p1} – ${p2}`);
   }
 
   const navCount = singleMode ? pages.length : totalSheets + 1;
@@ -356,10 +369,10 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
             </span>
           )}
           <h4 className="text-lg font-extrabold text-ui-ink">
-            {meta.title || 'Fin'}
+            {meta.title || t('Fin', 'End')}
           </h4>
           <p className="text-xs text-ui-ink-muted">
-            Tournez la page pour la 4e de couverture.
+            {t('Tournez la page pour la 4e de couverture.', 'Turn the page for the back cover.')}
           </p>
         </div>
       );
@@ -404,10 +417,10 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
             </span>
           )}
           <span className="text-sm font-bold text-ui-ink truncate">
-            {meta.title || 'Ma BD / Comic Book'}
+            {meta.title || t('Ma BD / Comic Book', 'My Comic Book')}
           </span>
           <span className="hidden sm:inline text-xs text-ui-ink-muted shrink-0">
-            · {meta.rtl ? 'Manga (D → G)' : 'BD (G → D)'}
+            · {meta.rtl ? t('Manga (D → G)', 'Manga (R → L)') : t('BD (G → D)', 'Comics (L → R)')}
           </span>
         </div>
 
@@ -418,7 +431,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer whitespace-nowrap"
           >
             {singleMode ? <FileText className="w-3.5 h-3.5" /> : <BookOpen className="w-3.5 h-3.5" />}
-            {singleMode ? '1 page' : '2 pages'}
+            {singleMode ? t('1 page', '1 page') : t('2 pages', '2 pages')}
           </button>
 
           <button
@@ -427,14 +440,18 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer whitespace-nowrap"
           >
             <ZoomIn className="w-3.5 h-3.5" />
-            Zoom
+            {t('Zoom', 'Zoom')}
           </button>
 
           <button
             type="button"
             onClick={() => setSoundOn((v) => !v)}
-            title={soundOn ? 'Couper le son de page' : 'Activer le son de page'}
-            aria-label="Son de page"
+            title={
+              soundOn
+                ? t('Couper le son de page', 'Mute page flip sound')
+                : t('Activer le son de page', 'Enable page flip sound')
+            }
+            aria-label={t('Son de page', 'Page flip sound')}
             className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
               soundOn
                 ? 'border-ui-accent text-ui-accent-text bg-ui-accent-soft'
@@ -450,8 +467,8 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                title="Plein écran immersif (F)"
-                aria-label="Plein écran"
+                title={t('Plein écran immersif (F)', 'Immersive fullscreen (F)')}
+                aria-label={t('Plein écran', 'Fullscreen')}
                 className="hidden sm:inline-flex p-1.5 rounded-lg border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer"
               >
                 {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -479,7 +496,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
           type="button"
           onClick={goLeft}
           disabled={prevDisabled}
-          aria-label="Page à gauche"
+          aria-label={t('Page à gauche', 'Page left')}
           className={`absolute left-3 top-1/2 -translate-y-1/2 w-10 h-16 rounded-xl border border-ui-border-strong bg-ui-surface ui-card text-ui-ink hover:border-ui-accent disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center z-40 transition-all cursor-pointer ${chromeOpacityClass}`}
         >
           <ChevronLeft className="w-6 h-6" />
@@ -496,7 +513,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
           >
             <img
               src={pages[currentSingle].src}
-              alt={getRoleLabel(currentSingle, pages.length)}
+              alt={getLocalizedRoleLabel(currentSingle, pages.length)}
               referrerPolicy="no-referrer"
               className="block max-w-[calc(100vw-110px)] max-h-[calc(100dvh-220px)] object-contain"
             />
@@ -543,7 +560,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
           type="button"
           onClick={goRight}
           disabled={nextDisabled}
-          aria-label="Page à droite"
+          aria-label={t('Page à droite', 'Page right')}
           className={`absolute right-3 top-1/2 -translate-y-1/2 w-10 h-16 rounded-xl border border-ui-border-strong bg-ui-surface ui-card text-ui-ink hover:border-ui-accent disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center z-40 transition-all cursor-pointer ${chromeOpacityClass}`}
         >
           <ChevronRight className="w-6 h-6" />
@@ -566,7 +583,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
                   key={i}
                   type="button"
                   onClick={() => handleNavSelect(i)}
-                  aria-label={`Aller à la vue ${i + 1}`}
+                  aria-label={t(`Aller à la vue ${i + 1}`, `Go to view ${i + 1}`)}
                   className={`h-2 rounded-full transition-all cursor-pointer ${
                     i === navActive
                       ? 'w-6 bg-ui-accent'
@@ -582,14 +599,14 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
               max={navCount - 1}
               value={navActive}
               onChange={(e) => handleNavSelect(Number(e.target.value))}
-              aria-label="Position dans la BD"
+              aria-label={t('Position dans la BD', 'Position in comic')}
               className="w-full accent-ui-accent cursor-pointer"
             />
           )}
         </div>
 
         <div className="hidden md:block whitespace-nowrap">
-          ← → ou clic · Z = Zoom · F = Plein écran
+          {t('← → ou clic · Z = Zoom · F = Plein écran', '← → or click · Z = Zoom · F = Fullscreen')}
         </div>
       </div>
 
@@ -607,7 +624,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
                 onClick={() =>
                   setPresetZoom(Math.max(1, Number((zoomScale - 0.25).toFixed(2))))
                 }
-                aria-label="Dézoomer"
+                aria-label={t('Dézoomer', 'Zoom out')}
                 className="p-1.5 rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400 cursor-pointer"
               >
                 <ZoomOut className="w-4 h-4" />
@@ -624,7 +641,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
                       : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-500'
                   }`}
                 >
-                  {Math.round(preset * 100)} %
+                  {t(`${Math.round(preset * 100)} %`, `${Math.round(preset * 100)}%`)}
                 </button>
               ))}
 
@@ -633,7 +650,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
                 onClick={() =>
                   setPresetZoom(Math.min(3, Number((zoomScale + 0.25).toFixed(2))))
                 }
-                aria-label="Zoomer"
+                aria-label={t('Zoomer', 'Zoom in')}
                 className="p-1.5 rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400 cursor-pointer"
               >
                 <ZoomIn className="w-4 h-4" />
@@ -643,18 +660,18 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
                 <button
                   type="button"
                   onClick={() => setPresetZoom(1)}
-                  title="Réinitialiser le cadrage"
+                  title={t('Réinitialiser le cadrage', 'Reset view')}
                   className="ml-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Réinitialiser
+                  {t('Réinitialiser', 'Reset')}
                 </button>
               )}
             </div>
 
             <div className="flex items-center gap-3">
               <span className="hidden md:inline text-xs text-slate-400">
-                Molette pour zoomer · Glisser pour déplacer
+                {t('Molette pour zoomer · Glisser pour déplacer', 'Scroll to zoom · Drag to pan')}
               </span>
               <button
                 type="button"
@@ -662,7 +679,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold ui-btn-primary cursor-pointer"
               >
                 <X className="w-4 h-4" />
-                Fermer (Échap)
+                {t('Fermer (Échap)', 'Close (Esc)')}
               </button>
             </div>
           </div>
@@ -717,7 +734,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
                 <img
                   key={i}
                   src={src}
-                  alt={`Zoom page ${i + 1}`}
+                  alt={t(`Zoom page ${i + 1}`, `Zoom page ${i + 1}`)}
                   referrerPolicy="no-referrer"
                   draggable={false}
                   className={`max-h-[82vh] object-contain rounded shadow-2xl pointer-events-none ${

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronsUpDown, Moon, Palette, Sun } from 'lucide-react';
 import type { UiStyle } from '../types';
+import { useI18n } from '../i18n';
 
 export interface UiStyleOption {
   id: UiStyle;
@@ -141,6 +142,13 @@ const UI_STYLE_OPTIONS: UiStyleOption[] = [
   },
 ];
 
+const STYLE_TAGLINES_EN: Record<UiStyle, string> = {
+  studio: 'Modern · Clean',
+  papeterie: 'Editorial · Serif',
+  comics: 'Riso · Coral',
+  pixel: 'Retro · Crisp',
+};
+
 interface AppearancePickerProps {
   uiStyle: UiStyle;
   theme: 'dark' | 'light';
@@ -156,6 +164,7 @@ export function AppearancePicker({
   onThemeChange,
   variant,
 }: AppearancePickerProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -197,15 +206,15 @@ export function AppearancePicker({
   const renderPopover = () => (
     <div
       role="dialog"
-      aria-label="Apparence et style d’interface"
+      aria-label={t('Apparence et style d’interface', 'Appearance and interface style')}
       className={`absolute z-50 rounded-xl border border-ui-border bg-ui-surface shadow-2xl p-2.5 space-y-2.5 ${popoverPositionClass}`}
     >
       {/* Mode Clair / Sombre en segmenté moderne */}
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <span className="text-xs font-bold text-ui-ink">Apparence</span>
+        <span className="text-xs font-bold text-ui-ink">{t('Apparence', 'Appearance')}</span>
         <div
           role="group"
-          aria-label="Mode clair ou sombre"
+          aria-label={t('Mode clair ou sombre', 'Light or dark mode')}
           className="inline-flex items-center p-0.5 rounded-lg border border-ui-border bg-ui-surface-muted"
         >
           <button
@@ -219,7 +228,7 @@ export function AppearancePicker({
             }`}
           >
             <Moon className="w-3 h-3" />
-            Sombre
+            {t('Sombre', 'Dark')}
           </button>
           <button
             type="button"
@@ -232,13 +241,13 @@ export function AppearancePicker({
             }`}
           >
             <Sun className="w-3 h-3" />
-            Clair
+            {t('Clair', 'Light')}
           </button>
         </div>
       </div>
 
       {/* Grille 2x2 de vignettes d'aperçu réel */}
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Style d’interface">
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Style d’interface', 'Interface style')}>
         {UI_STYLE_OPTIONS.map((opt) => {
           const isSelected = uiStyle === opt.id;
           const p = opt.preview[theme];
@@ -300,7 +309,7 @@ export function AppearancePicker({
                     {opt.label}
                   </div>
                   <div className="text-[10px] text-ui-ink-muted leading-tight mt-0.5 truncate">
-                    {opt.tagline}
+                    {t(opt.tagline, STYLE_TAGLINES_EN[opt.id])}
                   </div>
                 </div>
                 {isSelected && (
@@ -324,8 +333,8 @@ export function AppearancePicker({
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={`Style d’interface : ${activeOption.label}`}
-          title={`Style : ${activeOption.label}`}
+          aria-label={t(`Style d’interface : ${activeOption.label}`, `Interface style: ${activeOption.label}`)}
+          title={t(`Style : ${activeOption.label}`, `Style: ${activeOption.label}`)}
           className="p-2 rounded-lg text-ui-ink hover:bg-ui-surface-hover cursor-pointer flex items-center gap-1.5"
         >
           <span
@@ -342,7 +351,7 @@ export function AppearancePicker({
         <button
           type="button"
           onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-          aria-label="Basculer clair ou sombre"
+          aria-label={t('Basculer clair ou sombre', 'Toggle light or dark mode')}
           className="p-2 -mr-2 rounded-lg text-ui-ink hover:bg-ui-surface-hover cursor-pointer"
         >
           {theme === 'dark' ? (
@@ -365,8 +374,8 @@ export function AppearancePicker({
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="dialog"
           aria-expanded={open}
-          title={`Apparence : ${activeOption.label}`}
-          aria-label={`Changer le style d’interface (${activeOption.label})`}
+          title={t(`Apparence : ${activeOption.label}`, `Appearance: ${activeOption.label}`)}
+          aria-label={t(`Changer le style d’interface (${activeOption.label})`, `Change interface style (${activeOption.label})`)}
           className={`p-2.5 w-full rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
             open
               ? 'border-ui-accent bg-ui-accent-soft text-ui-accent-text'
@@ -379,8 +388,8 @@ export function AppearancePicker({
         <button
           type="button"
           onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-          title={theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre'}
-          aria-label={theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre'}
+          title={theme === 'dark' ? t('Passer en thème clair', 'Switch to light theme') : t('Passer en thème sombre', 'Switch to dark theme')}
+          aria-label={theme === 'dark' ? t('Passer en thème clair', 'Switch to light theme') : t('Passer en thème sombre', 'Switch to dark theme')}
           className="p-2.5 w-full rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink flex items-center justify-center transition-colors cursor-pointer"
         >
           {theme === 'dark' ? (
@@ -404,7 +413,7 @@ export function AppearancePicker({
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={`Style d’interface : ${activeOption.label}`}
+          aria-label={t(`Style d’interface : ${activeOption.label}`, `Interface style: ${activeOption.label}`)}
           className={`flex-1 min-w-0 px-2.5 py-2 rounded-lg border text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
             open
               ? 'border-ui-accent bg-ui-accent-soft text-ui-accent-text'
@@ -437,8 +446,8 @@ export function AppearancePicker({
         <button
           type="button"
           onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-          title={theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre'}
-          aria-label={theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre'}
+          title={theme === 'dark' ? t('Passer en thème clair', 'Switch to light theme') : t('Passer en thème sombre', 'Switch to dark theme')}
+          aria-label={theme === 'dark' ? t('Passer en thème clair', 'Switch to light theme') : t('Passer en thème sombre', 'Switch to dark theme')}
           className="p-2 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink transition-colors cursor-pointer shrink-0"
         >
           {theme === 'dark' ? (

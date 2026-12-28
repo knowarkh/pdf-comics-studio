@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ComicMeta, ComicPage, ComicTabId, NotifyFn } from '../../types';
+import { useI18n } from '../../i18n';
 import { ProgressBanner } from '../../components/ProgressBanner';
 import {
   exportComicToCbz,
@@ -52,6 +53,7 @@ export function ComicStudio({
   onMetaChange,
   onNotify,
 }: ComicStudioProps) {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<ComicTabId>('organize');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [statusMsg, setStatusMsg] = useState('');
@@ -76,7 +78,13 @@ export function ComicStudio({
 
   const handleAddFiles = async (fileList: FileList | File[]) => {
     if (status === 'loading') {
-      onNotify('info', 'Une importation est déjà en cours, veuillez patienter.');
+      onNotify(
+        'info',
+        t(
+          'Une importation est déjà en cours, veuillez patienter.',
+          'An import is already in progress, please wait.'
+        )
+      );
       return;
     }
     const incoming = Array.from(fileList);
@@ -88,7 +96,12 @@ export function ComicStudio({
 
     if (!imageFiles.length && !cbzFiles.length && !pdfFiles.length) {
       setStatus('error');
-      setStatusMsg('Aucun fichier pris en charge (images PNG/JPG/WebP, archive .cbz ou .pdf).');
+      setStatusMsg(
+        t(
+          'Aucun fichier pris en charge (images PNG/JPG/WebP, archive .cbz ou .pdf).',
+          'No supported files found (PNG/JPG/WebP images, .cbz archive, or .pdf).'
+        )
+      );
       return;
     }
 
@@ -117,7 +130,12 @@ export function ComicStudio({
     try {
       for (let i = 0; i < imageFiles.length; i++) {
         const file = imageFiles[i];
-        setStatusMsg(`Chargement de l'image ${i + 1} / ${imageFiles.length}…`);
+        setStatusMsg(
+          t(
+            `Chargement de l'image ${i + 1} / ${imageFiles.length}…`,
+            `Loading image ${i + 1} / ${imageFiles.length}…`
+          )
+        );
         setProgress(((i + 1) / Math.max(1, imageFiles.length)) * 100);
         const src = URL.createObjectURL(file);
         const dims = await loadImageDimensions(src);
@@ -138,21 +156,31 @@ export function ComicStudio({
       }
 
       for (const cbz of cbzFiles) {
-        setStatusMsg(`Extraction de ${cbz.name}…`);
+        setStatusMsg(t(`Extraction de ${cbz.name}…`, `Extracting ${cbz.name}…`));
         const extracted = await extractImagesFromCbz(cbz, (cur, tot) => {
-          setStatusMsg(`Extraction ${cbz.name} : page ${cur} / ${tot}…`);
+          setStatusMsg(
+            t(
+              `Extraction ${cbz.name} : page ${cur} / ${tot}…`,
+              `Extracting ${cbz.name}: page ${cur} / ${tot}…`
+            )
+          );
           setProgress((cur / Math.max(1, tot)) * 100);
         });
         added.push(...extracted);
       }
 
       for (const pdfFile of pdfFiles) {
-        setStatusMsg(`Ouverture de ${pdfFile.name}…`);
+        setStatusMsg(t(`Ouverture de ${pdfFile.name}…`, `Opening ${pdfFile.name}…`));
         const pdf = await loadPdfDocument(pdfFile);
         try {
           const total = pdf.numPages;
           for (let p = 1; p <= total; p++) {
-            setStatusMsg(`Conversion PDF (${pdfFile.name}) : page ${p} / ${total}…`);
+            setStatusMsg(
+              t(
+                `Conversion PDF (${pdfFile.name}) : page ${p} / ${total}…`,
+                `Converting PDF (${pdfFile.name}): page ${p} / ${total}…`
+              )
+            );
             setProgress((p / total) * 100);
             const { blob, width, height } = await renderPdfPageToBlob(pdf, p, {
               scale: 1.8,
@@ -181,19 +209,26 @@ export function ComicStudio({
         setStatus('success');
         setProgress(undefined);
         setStatusMsg(
-          `${added.length} page${added.length > 1 ? 's' : ''} ajoutée${added.length > 1 ? 's' : ''} au Studio BD.`
+          t(
+            `${added.length} page${added.length > 1 ? 's' : ''} ajoutée${added.length > 1 ? 's' : ''} au Studio BD.`,
+            `${added.length} page${added.length > 1 ? 's' : ''} added to Comic Studio.`
+          )
         );
       } else {
         setStatus('error');
         setProgress(undefined);
-        setStatusMsg("Aucune image valide n'a pu être extraite.");
+        setStatusMsg(
+          t("Aucune image valide n'a pu être extraite.", 'No valid image could be extracted.')
+        );
       }
     } catch (err) {
       revokeComicPages(added);
       setStatus('error');
       setProgress(undefined);
       setStatusMsg(
-        err instanceof Error ? err.message : "Erreur lors de l'importation des fichiers."
+        err instanceof Error
+          ? err.message
+          : t("Erreur lors de l'importation des fichiers.", 'Error while importing files.')
       );
     }
   };
@@ -221,7 +256,7 @@ export function ComicStudio({
     const blankPage: ComicPage = {
       id: createUid('blank'),
       src: URL.createObjectURL(blob),
-      name: 'page-blanche.jpg',
+      name: t('page-blanche.jpg', 'blank-page.jpg'),
       w,
       h,
       size: blob.size,
@@ -239,7 +274,13 @@ export function ComicStudio({
       return next;
     });
 
-    onNotify('info', 'Page blanche insérée pour caler vos doubles-pages.');
+    onNotify(
+      'info',
+      t(
+        'Page blanche insérée pour caler vos doubles-pages.',
+        'Blank page inserted to align your spreads.'
+      )
+    );
   };
 
   const handleMovePage = (fromIdx: number, toIdx: number) => {
@@ -266,25 +307,35 @@ export function ComicStudio({
       }
     }, 8000);
 
-    onNotify('info', `Page "${removed.name}" retirée.`, {
-      label: 'Annuler',
-      onClick: () => {
-        const trashIdx = undoTrashRef.current.findIndex((p) => p.id === removed.id);
-        if (trashIdx === -1) return;
-        undoTrashRef.current.splice(trashIdx, 1);
-        onPagesChange((prev) => {
-          if (prev.some((p) => p.id === removed.id)) return prev;
-          const next = [...prev];
-          next.splice(Math.min(idx, next.length), 0, removed);
-          return next;
-        });
-      },
-    });
+    onNotify(
+      'info',
+      t(`Page "${removed.name}" retirée.`, `Page "${removed.name}" removed.`),
+      {
+        label: t('Annuler', 'Undo'),
+        onClick: () => {
+          const trashIdx = undoTrashRef.current.findIndex((p) => p.id === removed.id);
+          if (trashIdx === -1) return;
+          undoTrashRef.current.splice(trashIdx, 1);
+          onPagesChange((prev) => {
+            if (prev.some((p) => p.id === removed.id)) return prev;
+            const next = [...prev];
+            next.splice(Math.min(idx, next.length), 0, removed);
+            return next;
+          });
+        },
+      }
+    );
   };
 
   const handleSortByName = () => {
     onPagesChange((prev) => [...prev].sort((a, b) => naturalCompare(a.name, b.name)));
-    onNotify('info', 'Pages triées par ordre alphabétique naturel (A→Z).');
+    onNotify(
+      'info',
+      t(
+        'Pages triées par ordre alphabétique naturel (A→Z).',
+        'Pages sorted in natural alphabetical order (A→Z).'
+      )
+    );
   };
 
   const handleClearAll = () => {
@@ -304,45 +355,93 @@ export function ComicStudio({
         }
       }, 8000);
 
-      onNotify('info', `${snapshot.length} page(s) retirée(s).`, {
-        label: 'Annuler',
-        onClick: () => {
-          const restored = undoTrashRef.current.filter((p) => ids.has(p.id));
-          if (restored.length === 0) return;
-          undoTrashRef.current = undoTrashRef.current.filter((p) => !ids.has(p.id));
-          onPagesChange(snapshot);
-        },
-      });
+      onNotify(
+        'info',
+        t(
+          `${snapshot.length} page(s) retirée(s).`,
+          `${snapshot.length} page${snapshot.length > 1 ? 's' : ''} removed.`
+        ),
+        {
+          label: t('Annuler', 'Undo'),
+          onClick: () => {
+            const restored = undoTrashRef.current.filter((p) => ids.has(p.id));
+            if (restored.length === 0) return;
+            undoTrashRef.current = undoTrashRef.current.filter((p) => !ids.has(p.id));
+            onPagesChange(snapshot);
+          },
+        }
+      );
     }
   };
 
   const handleExport = async () => {
     if (!pages.length) return;
     setExporting(true);
-    setExportStatusMsg('Préparation de l’export…');
+    setExportStatusMsg(t('Préparation de l’export…', 'Preparing export…'));
     try {
       if (exportFormat === 'html') {
         const res = await exportComicToHtml(pages, meta, theme, htmlQuality, (cur, tot) => {
-          setExportStatusMsg(`Intégration page ${cur} / ${tot}…`);
+          setExportStatusMsg(
+            t(`Intégration page ${cur} / ${tot}…`, `Embedding page ${cur} / ${tot}…`)
+          );
         });
-        setExportStatusMsg(`"${res.filename}" téléchargé (${formatBytes(res.size)}).`);
-        onNotify('success', `Export HTML autonome réussi (${formatBytes(res.size)}).`);
+        setExportStatusMsg(
+          t(
+            `"${res.filename}" téléchargé (${formatBytes(res.size)}).`,
+            `"${res.filename}" downloaded (${formatBytes(res.size)}).`
+          )
+        );
+        onNotify(
+          'success',
+          t(
+            `Export HTML autonome réussi (${formatBytes(res.size)}).`,
+            `Standalone HTML export succeeded (${formatBytes(res.size)}).`
+          )
+        );
       } else if (exportFormat === 'cbz') {
         const res = await exportComicToCbz(pages, meta, (cur, tot) => {
-          setExportStatusMsg(`Empaquetage CBZ : page ${cur} / ${tot}…`);
+          setExportStatusMsg(
+            t(`Empaquetage CBZ : page ${cur} / ${tot}…`, `Packaging CBZ: page ${cur} / ${tot}…`)
+          );
         });
-        setExportStatusMsg(`"${res.filename}" téléchargé (${formatBytes(res.size)}).`);
-        onNotify('success', `Archive CBZ téléchargée (${formatBytes(res.size)}).`);
+        setExportStatusMsg(
+          t(
+            `"${res.filename}" téléchargé (${formatBytes(res.size)}).`,
+            `"${res.filename}" downloaded (${formatBytes(res.size)}).`
+          )
+        );
+        onNotify(
+          'success',
+          t(
+            `Archive CBZ téléchargée (${formatBytes(res.size)}).`,
+            `CBZ archive downloaded (${formatBytes(res.size)}).`
+          )
+        );
       } else {
         const res = await exportComicToPdf(pages, meta, (cur, tot) => {
-          setExportStatusMsg(`Génération PDF : page ${cur} / ${tot}…`);
+          setExportStatusMsg(
+            t(`Génération PDF : page ${cur} / ${tot}…`, `Generating PDF: page ${cur} / ${tot}…`)
+          );
         });
-        setExportStatusMsg(`"${res.filename}" téléchargé (${formatBytes(res.size)}).`);
-        onNotify('success', `Document PDF téléchargé (${formatBytes(res.size)}).`);
+        setExportStatusMsg(
+          t(
+            `"${res.filename}" téléchargé (${formatBytes(res.size)}).`,
+            `"${res.filename}" downloaded (${formatBytes(res.size)}).`
+          )
+        );
+        onNotify(
+          'success',
+          t(
+            `Document PDF téléchargé (${formatBytes(res.size)}).`,
+            `PDF document downloaded (${formatBytes(res.size)}).`
+          )
+        );
       }
     } catch (err) {
       setExportStatusMsg(
-        err instanceof Error ? err.message : "Erreur lors de l'exportation de la BD."
+        err instanceof Error
+          ? err.message
+          : t("Erreur lors de l'exportation de la BD.", 'Error while exporting the comic.')
       );
     } finally {
       setExporting(false);
@@ -364,7 +463,7 @@ export function ComicStudio({
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
-            Organiser
+            {t('Organiser', 'Organize')}
             {pages.length > 0 && (
               <span className="font-mono-num opacity-80">({pages.length})</span>
             )}
@@ -380,7 +479,7 @@ export function ComicStudio({
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            Flipbook 3D
+            {t('Flipbook 3D', '3D Flipbook')}
           </button>
 
           <button
@@ -393,7 +492,7 @@ export function ComicStudio({
             }`}
           >
             <Printer className="w-3.5 h-3.5" />
-            Imprimer Livret
+            {t('Imprimer Livret', 'Print Booklet')}
           </button>
         </div>
 
@@ -407,7 +506,7 @@ export function ComicStudio({
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold ui-btn-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
         >
           <Download className="w-4 h-4" />
-          Exporter la BD
+          {t('Exporter la BD', 'Export Comic')}
         </button>
       </div>
 
@@ -458,12 +557,16 @@ export function ComicStudio({
           >
             <div className="flex items-center justify-between border-b border-ui-border pb-3">
               <h3 className="text-base font-bold text-ui-ink">
-                Exporter la BD ({pages.length} page{pages.length > 1 ? 's' : ''})
+                {t(
+                  `Exporter la BD (${pages.length} page${pages.length > 1 ? 's' : ''})`,
+                  `Export Comic (${pages.length} page${pages.length > 1 ? 's' : ''})`
+                )}
               </h3>
               <button
                 type="button"
                 disabled={exporting}
                 onClick={() => setExportOpen(false)}
+                aria-label={t('Fermer', 'Close')}
                 className="p-1.5 rounded-lg text-ui-ink-muted hover:text-ui-ink cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -473,9 +576,24 @@ export function ComicStudio({
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
-                  { id: 'html', label: 'HTML 3D', desc: 'Autonome', icon: FileCode2 },
-                  { id: 'cbz', label: 'Archive CBZ', desc: 'Liseuse BD', icon: Archive },
-                  { id: 'pdf', label: 'Document PDF', desc: 'Universel', icon: FileText },
+                  {
+                    id: 'html',
+                    label: t('HTML 3D', '3D HTML'),
+                    desc: t('Autonome', 'Standalone'),
+                    icon: FileCode2,
+                  },
+                  {
+                    id: 'cbz',
+                    label: t('Archive CBZ', 'CBZ Archive'),
+                    desc: t('Liseuse BD', 'Comic Reader'),
+                    icon: Archive,
+                  },
+                  {
+                    id: 'pdf',
+                    label: t('Document PDF', 'PDF Document'),
+                    desc: t('Universel', 'Universal'),
+                    icon: FileText,
+                  },
                 ] as const
               ).map((opt) => {
                 const Icon = opt.icon;
@@ -512,7 +630,7 @@ export function ComicStudio({
                   htmlFor="html-quality"
                   className="text-xs font-semibold text-ui-ink-muted"
                 >
-                  Qualité des images embarquées
+                  {t('Qualité des images embarquées', 'Embedded image quality')}
                 </label>
                 <select
                   id="html-quality"
@@ -520,25 +638,40 @@ export function ComicStudio({
                   onChange={(e) => setHtmlQuality(e.target.value as HtmlExportQuality)}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
                 >
-                  <option value="0.86">Équilibrée (JPEG 86 % — recommandé)</option>
-                  <option value="0.93">Haute qualité (JPEG 93 %)</option>
-                  <option value="original">Originale sans recompression</option>
+                  <option value="0.86">
+                    {t('Équilibrée (JPEG 86 % — recommandé)', 'Balanced (JPEG 86% — recommended)')}
+                  </option>
+                  <option value="0.93">
+                    {t('Haute qualité (JPEG 93 %)', 'High quality (JPEG 93%)')}
+                  </option>
+                  <option value="original">
+                    {t('Originale sans recompression', 'Original without recompression')}
+                  </option>
                 </select>
                 <p className="text-xs text-ui-ink-muted leading-relaxed">
-                  Génère un fichier .html unique qui s’ouvre directement dans n’importe quel navigateur en Flipbook 3D autonome.
+                  {t(
+                    'Génère un fichier .html unique qui s’ouvre directement dans n’importe quel navigateur en Flipbook 3D autonome.',
+                    'Generates a single .html file that opens directly in any browser as a standalone 3D Flipbook.'
+                  )}
                 </p>
               </div>
             )}
 
             {exportFormat === 'cbz' && (
               <p className="text-xs text-ui-ink-muted leading-relaxed">
-                Empaquette toutes les pages dans l’ordre choisi au format archive BD standard (.cbz), compatible avec toutes les liseuses Comics / Manga.
+                {t(
+                  'Empaquette toutes les pages dans l’ordre choisi au format archive BD standard (.cbz), compatible avec toutes les liseuses Comics / Manga.',
+                  'Packages all pages in your chosen order into a standard comic archive (.cbz), compatible with all Comics / Manga readers.'
+                )}
               </p>
             )}
 
             {exportFormat === 'pdf' && (
               <p className="text-xs text-ui-ink-muted leading-relaxed">
-                Assemble toutes les planches dans un document PDF propre respectant le format de chaque page.
+                {t(
+                  'Assemble toutes les planches dans un document PDF propre respectant le format de chaque page.',
+                  'Assembles all pages into a clean PDF document preserving each page’s dimensions.'
+                )}
               </p>
             )}
 
@@ -549,7 +682,9 @@ export function ComicStudio({
               className="w-full py-2.5 px-4 rounded-lg text-sm font-bold ui-btn-primary disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
             >
               <Download className="w-4 h-4" />
-              {exporting ? 'Exportation en cours…' : `Télécharger en .${exportFormat}`}
+              {exporting
+                ? t('Exportation en cours…', 'Exporting…')
+                : t(`Télécharger en .${exportFormat}`, `Download as .${exportFormat}`)}
             </button>
 
             {exportStatusMsg && (

@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ComicPage, NotifyFn } from '../types';
+import { useI18n } from '../i18n';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import {
@@ -54,6 +55,7 @@ export function ImageOptimizerModule({
   onSendToStudio,
   onNotify,
 }: ImageOptimizerModuleProps) {
+  const { t } = useI18n();
   const [items, setItems] = useState<OptimizerItem[]>([]);
   const [targetFormat, setTargetFormat] = useState<TargetFormat>('image/webp');
   const [quality, setQuality] = useState(82);
@@ -125,7 +127,12 @@ export function ImageOptimizerModule({
             return;
           }
           const it = sourceItems[i];
-          setStatusMsg(`Optimisation ${i + 1} / ${sourceItems.length} : ${it.name}…`);
+          setStatusMsg(
+            t(
+              `Optimisation ${i + 1} / ${sourceItems.length} : ${it.name}…`,
+              `Optimizing ${i + 1} / ${sourceItems.length}: ${it.name}…`
+            )
+          );
           setProgress(((i + 1) / sourceItems.length) * 100);
           const { blob, width, height } = await convertImageToBlob(
             it.src,
@@ -170,7 +177,10 @@ export function ImageOptimizerModule({
         setStatus('success');
         setProgress(undefined);
         setStatusMsg(
-          `${updated.length} image${updated.length > 1 ? 's' : ''} optimisée${updated.length > 1 ? 's' : ''} : ${formatBytes(before)} → ${formatBytes(after)} (${diffPct >= 0 ? `-${diffPct}` : `+${Math.abs(diffPct)}`} %).`
+          t(
+            `${updated.length} image${updated.length > 1 ? 's' : ''} optimisée${updated.length > 1 ? 's' : ''} : ${formatBytes(before)} → ${formatBytes(after)} (${diffPct >= 0 ? `-${diffPct}` : `+${Math.abs(diffPct)}`} %).`,
+            `${updated.length} image${updated.length > 1 ? 's' : ''} optimized: ${formatBytes(before)} → ${formatBytes(after)} (${diffPct >= 0 ? `-${diffPct}` : `+${Math.abs(diffPct)}`}%).`
+          )
         );
       } catch (err) {
         createdUrls.forEach((u) => URL.revokeObjectURL(u));
@@ -178,12 +188,17 @@ export function ImageOptimizerModule({
           setStatus('error');
           setProgress(undefined);
           setStatusMsg(
-            err instanceof Error ? err.message : "Erreur pendant l'optimisation des images."
+            err instanceof Error
+              ? err.message
+              : t(
+                  "Erreur pendant l'optimisation des images.",
+                  'Error while optimizing images.'
+                )
           );
         }
       }
     },
-    []
+    [t]
   );
 
   // Recalcul automatique avec debounce (350ms) quand l'utilisateur ajuste un paramètre
@@ -208,7 +223,12 @@ export function ImageOptimizerModule({
 
     if (!files.length) {
       setStatus('error');
-      setStatusMsg('Veuillez sélectionner des images (PNG, JPG, WebP, AVIF).');
+      setStatusMsg(
+        t(
+          'Veuillez sélectionner des images (PNG, JPG, WebP, AVIF).',
+          'Please select images (PNG, JPG, WebP, AVIF).'
+        )
+      );
       return;
     }
 
@@ -218,7 +238,9 @@ export function ImageOptimizerModule({
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      setStatusMsg(`Chargement ${i + 1} / ${files.length}…`);
+      setStatusMsg(
+        t(`Chargement ${i + 1} / ${files.length}…`, `Loading ${i + 1} / ${files.length}…`)
+      );
       setProgress(((i + 1) / files.length) * 50);
       const src = URL.createObjectURL(file);
       const dims = await loadImageDimensions(src);
@@ -243,7 +265,9 @@ export function ImageOptimizerModule({
     } else {
       setStatus('error');
       setProgress(undefined);
-      setStatusMsg("Aucune image valide n'a pu être chargée.");
+      setStatusMsg(
+        t("Aucune image valide n'a pu être chargée.", 'No valid image could be loaded.')
+      );
     }
   };
 
@@ -279,7 +303,7 @@ export function ImageOptimizerModule({
 
     setStatus('loading');
     setProgress(50);
-    setStatusMsg('Empaquetage de l’archive ZIP…');
+    setStatusMsg(t('Empaquetage de l’archive ZIP…', 'Packaging ZIP archive…'));
     try {
       const zip = new JSZip();
       const usedNames = new Set<string>();
@@ -295,15 +319,31 @@ export function ImageOptimizerModule({
         zip.file(fname, it.outBlob!);
       });
       const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-      downloadBlob(blob, 'images-optimisees.zip');
+      const zipName = t('images-optimisees.zip', 'optimized-images.zip');
+      downloadBlob(blob, zipName);
       setStatus('success');
       setProgress(undefined);
-      setStatusMsg(`Archive "images-optimisees.zip" téléchargée (${formatBytes(blob.size)}).`);
-      onNotify('success', `ZIP d'images optimisées téléchargé (${formatBytes(blob.size)}).`);
+      setStatusMsg(
+        t(
+          `Archive "${zipName}" téléchargée (${formatBytes(blob.size)}).`,
+          `Archive "${zipName}" downloaded (${formatBytes(blob.size)}).`
+        )
+      );
+      onNotify(
+        'success',
+        t(
+          `ZIP d'images optimisées téléchargé (${formatBytes(blob.size)}).`,
+          `Optimized images ZIP downloaded (${formatBytes(blob.size)}).`
+        )
+      );
     } catch (err) {
       setStatus('error');
       setProgress(undefined);
-      setStatusMsg(err instanceof Error ? err.message : 'Erreur lors de la création du ZIP.');
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : t('Erreur lors de la création du ZIP.', 'Error while creating the ZIP.')
+      );
     }
   };
 
@@ -329,7 +369,7 @@ export function ImageOptimizerModule({
       file: it.outBlob!,
       isObjectUrl: true,
     }));
-    onSendToStudio(comicPages, 'BD optimisée');
+    onSendToStudio(comicPages, t('BD optimisée', 'Optimized comic'));
   };
 
   const totalOrig = items.reduce((a, b) => a + b.origSize, 0);
@@ -344,10 +384,13 @@ export function ImageOptimizerModule({
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ui-border pb-4">
         <div>
           <h2 className="text-xl font-extrabold text-ui-ink">
-            Optimiseur d’images
+            {t('Optimiseur d’images', 'Image Optimizer')}
           </h2>
           <p className="text-sm text-ui-ink-muted mt-0.5">
-            Conversion par lot en direct (PNG ↔ JPG ↔ WebP), comparateur visuel avant/après et envoi vers Images → PDF ou Studio BD.
+            {t(
+              'Conversion par lot en direct (PNG ↔ JPG ↔ WebP), comparateur visuel avant/après et envoi vers Images → PDF ou Studio BD.',
+              'Live batch conversion (PNG ↔ JPG ↔ WebP), before/after visual comparator, and direct export to Images → PDF or Comics Studio.'
+            )}
           </p>
         </div>
 
@@ -359,7 +402,7 @@ export function ImageOptimizerModule({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
-              Ajouter images
+              {t('Ajouter images', 'Add images')}
             </button>
             <button
               type="button"
@@ -367,7 +410,7 @@ export function ImageOptimizerModule({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-rose-500 hover:text-rose-500 cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Vider
+              {t('Vider', 'Clear')}
             </button>
           </div>
         )}
@@ -390,22 +433,28 @@ export function ImageOptimizerModule({
       <div className="rounded-xl border border-ui-border bg-ui-surface ui-card p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-end">
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-ui-ink-muted">
-            Format cible
+            {t('Format cible', 'Target format')}
           </label>
           <select
             value={targetFormat}
             onChange={(e) => setTargetFormat(e.target.value as TargetFormat)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
           >
-            <option value="image/webp">WebP (meilleur ratio poids/qualité)</option>
-            <option value="image/jpeg">JPG (compatibilité universelle)</option>
-            <option value="image/png">PNG (sans perte / transparence)</option>
+            <option value="image/webp">
+              {t('WebP (meilleur ratio poids/qualité)', 'WebP (best size/quality ratio)')}
+            </option>
+            <option value="image/jpeg">
+              {t('JPG (compatibilité universelle)', 'JPG (universal compatibility)')}
+            </option>
+            <option value="image/png">
+              {t('PNG (sans perte / transparence)', 'PNG (lossless / transparency)')}
+            </option>
           </select>
         </div>
 
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-ui-ink-muted">
-            Redimensionnement max (optionnel)
+            {t('Redimensionnement max (optionnel)', 'Max resize (optional)')}
           </label>
           <div className="flex items-center gap-1.5">
             <select
@@ -413,12 +462,12 @@ export function ImageOptimizerModule({
               onChange={(e) => setMaxDimPreset(e.target.value)}
               className="flex-1 min-w-0 px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
             >
-              <option value="0">Taille originale</option>
+              <option value="0">{t('Taille originale', 'Original size')}</option>
               <option value="2560">Max 2560 px</option>
               <option value="1920">Max 1920 px (Full HD)</option>
-              <option value="1400">Max 1400 px (BD / Web)</option>
+              <option value="1400">{t('Max 1400 px (BD / Web)', 'Max 1400 px (Comics / Web)')}</option>
               <option value="1080">Max 1080 px</option>
-              <option value="custom">Personnalisé…</option>
+              <option value="custom">{t('Personnalisé…', 'Custom…')}</option>
             </select>
             {maxDimPreset === 'custom' && (
               <input
@@ -436,7 +485,8 @@ export function ImageOptimizerModule({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-ui-ink-muted">
-              Compression {targetFormat === 'image/png' ? '(PNG sans perte)' : '(auto)'}
+              {t('Compression', 'Compression')}{' '}
+              {targetFormat === 'image/png' ? t('(PNG sans perte)', '(lossless PNG)') : '(auto)'}
             </label>
             {targetFormat !== 'image/png' && (
               <span className="text-xs font-mono-num font-bold text-ui-accent-text">
@@ -463,17 +513,23 @@ export function ImageOptimizerModule({
           className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink disabled:opacity-40 transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${status === 'loading' ? 'animate-spin' : ''}`} />
-          Recalculer maintenant
+          {t('Recalculer maintenant', 'Recalculate now')}
         </button>
       </div>
 
       {items.length === 0 ? (
         <DropZone
-          title="Glissez-déposez vos images à convertir ou alléger"
-          description="Recalcul automatique en temps réel du poids avant / après, comparateur visuel coulissant et export ZIP."
+          title={t(
+            'Glissez-déposez vos images à convertir ou alléger',
+            'Drag and drop your images to convert or compress'
+          )}
+          description={t(
+            'Recalcul automatique en temps réel du poids avant / après, comparateur visuel coulissant et export ZIP.',
+            'Real-time before/after file size calculation, sliding visual comparator, and ZIP export.'
+          )}
           accept="image/*"
           multiple
-          primaryButtonLabel="Sélectionner des images"
+          primaryButtonLabel={t('Sélectionner des images', 'Select images')}
           onFiles={handleAddFiles}
         />
       ) : (
@@ -482,14 +538,14 @@ export function ImageOptimizerModule({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ui-border bg-ui-surface ui-card px-4 py-3">
             <div className="flex flex-wrap items-center gap-3 text-xs font-mono-num">
               <span className="text-ui-ink-muted">
-                Avant :{' '}
+                {t('Avant :', 'Before:')}{' '}
                 <strong className="text-ui-ink">
                   {formatBytes(totalOrig)}
                 </strong>
               </span>
               <span className="text-ui-ink-muted">/</span>
               <span className="text-ui-ink-muted">
-                Après :{' '}
+                {t('Après :', 'After:')}{' '}
                 <strong className="text-ui-ink">
                   {formatBytes(totalOut)}
                 </strong>
@@ -503,8 +559,11 @@ export function ImageOptimizerModule({
                 }`}
               >
                 {totalSavedPct >= 0
-                  ? `Gain : -${totalSavedPct} %`
-                  : `Variation : +${Math.abs(totalSavedPct)} %`}
+                  ? t(`Gain : -${totalSavedPct} %`, `Saved: -${totalSavedPct}%`)
+                  : t(
+                      `Variation : +${Math.abs(totalSavedPct)} %`,
+                      `Change: +${Math.abs(totalSavedPct)}%`
+                    )}
               </span>
             </div>
 
@@ -516,7 +575,7 @@ export function ImageOptimizerModule({
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
-                Envoyer dans Images → PDF
+                {t('Envoyer dans Images → PDF', 'Send to Images → PDF')}
               </button>
 
               <button
@@ -526,7 +585,7 @@ export function ImageOptimizerModule({
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                Envoyer dans Studio BD
+                {t('Envoyer dans Studio BD', 'Send to Comics Studio')}
               </button>
 
               <button
@@ -536,7 +595,7 @@ export function ImageOptimizerModule({
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold ui-btn-primary disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
                 <FileArchive className="w-4 h-4" />
-                Télécharger .ZIP ({items.length})
+                {t(`Télécharger .ZIP (${items.length})`, `Download .ZIP (${items.length})`)}
               </button>
             </div>
           </div>
@@ -546,12 +605,12 @@ export function ImageOptimizerModule({
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-ui-border text-xs text-ui-ink-muted bg-ui-surface-muted">
-                  <th className="py-2.5 px-4 font-semibold">Image</th>
-                  <th className="py-2.5 px-3 font-semibold">Dimensions</th>
-                  <th className="py-2.5 px-3 font-semibold text-right">Avant</th>
-                  <th className="py-2.5 px-3 font-semibold text-right">Après</th>
-                  <th className="py-2.5 px-3 font-semibold text-right">Gain</th>
-                  <th className="py-2.5 px-4 font-semibold text-right">Actions</th>
+                  <th className="py-2.5 px-4 font-semibold">{t('Image', 'Image')}</th>
+                  <th className="py-2.5 px-3 font-semibold">{t('Dimensions', 'Dimensions')}</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">{t('Avant', 'Before')}</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">{t('Après', 'After')}</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">{t('Gain', 'Savings')}</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">{t('Actions', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ui-border">
@@ -574,7 +633,7 @@ export function ImageOptimizerModule({
                               setSplitPos(50);
                               setCompareId(it.id);
                             }}
-                            title="Comparer Avant / Après"
+                            title={t('Comparer Avant / Après', 'Compare Before / After')}
                             className="w-10 h-10 rounded overflow-hidden bg-ui-surface-muted shrink-0 cursor-pointer border border-transparent hover:border-ui-accent"
                           >
                             <img
@@ -589,7 +648,7 @@ export function ImageOptimizerModule({
                               {it.outName || it.name}
                             </div>
                             <div className="text-[11px] text-ui-ink-muted truncate max-w-[240px]">
-                              Source : {it.name}
+                              {t('Source :', 'Source:')} {it.name}
                             </div>
                           </div>
                         </div>
@@ -623,8 +682,8 @@ export function ImageOptimizerModule({
                               setSplitPos(50);
                               setCompareId(it.id);
                             }}
-                            title="Comparer Avant / Après"
-                            aria-label={`Comparer ${it.name}`}
+                            title={t('Comparer Avant / Après', 'Compare Before / After')}
+                            aria-label={t(`Comparer ${it.name}`, `Compare ${it.name}`)}
                             className="p-1.5 rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink hover:border-ui-accent hover:text-ui-accent-text disabled:opacity-40 cursor-pointer"
                           >
                             <Columns2 className="w-3.5 h-3.5" />
@@ -635,8 +694,8 @@ export function ImageOptimizerModule({
                             onClick={() =>
                               it.outBlob && downloadBlob(it.outBlob, it.outName || it.name)
                             }
-                            title="Télécharger cette image"
-                            aria-label={`Télécharger ${it.name}`}
+                            title={t('Télécharger cette image', 'Download this image')}
+                            aria-label={t(`Télécharger ${it.name}`, `Download ${it.name}`)}
                             className="p-1.5 rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink hover:border-ui-accent hover:text-ui-accent-text cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
@@ -644,8 +703,8 @@ export function ImageOptimizerModule({
                           <button
                             type="button"
                             onClick={() => removeItem(it.id)}
-                            title="Retirer"
-                            aria-label={`Retirer ${it.name}`}
+                            title={t('Retirer', 'Remove')}
+                            aria-label={t(`Retirer ${it.name}`, `Remove ${it.name}`)}
                             className="p-1.5 rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink-muted hover:border-rose-500 hover:text-rose-500 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -674,17 +733,18 @@ export function ImageOptimizerModule({
             <div className="px-4 py-3 border-b border-ui-border flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-ui-ink truncate">
-                  Comparateur Avant / Après — {compareItem.outName}
+                  {t('Comparateur Avant / Après', 'Before / After Comparator')} — {compareItem.outName}
                 </h3>
                 <p className="text-xs text-ui-ink-muted font-mono-num">
-                  Original : {formatBytes(compareItem.origSize)} ({compareItem.origW}×
-                  {compareItem.origH}) · Optimisé : {formatBytes(compareItem.outSize || 0)} (
+                  {t('Original :', 'Original:')} {formatBytes(compareItem.origSize)} ({compareItem.origW}×
+                  {compareItem.origH}) · {t('Optimisé :', 'Optimized:')} {formatBytes(compareItem.outSize || 0)} (
                   {compareItem.outW}×{compareItem.outH})
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCompareId(null)}
+                aria-label={t('Fermer', 'Close')}
                 className="p-1.5 rounded-lg text-ui-ink-muted hover:text-ui-ink cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -696,7 +756,7 @@ export function ImageOptimizerModule({
                 {/* Image Optimisée (couche de fond - côté droit) */}
                 <img
                   src={compareItem.outUrl}
-                  alt="Version optimisée"
+                  alt={t('Version optimisée', 'Optimized version')}
                   referrerPolicy="no-referrer"
                   className="block max-w-full max-h-[65vh] object-contain"
                 />
@@ -708,7 +768,7 @@ export function ImageOptimizerModule({
                 >
                   <img
                     src={compareItem.src}
-                    alt="Version originale"
+                    alt={t('Version originale', 'Original version')}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-contain"
                   />
@@ -726,10 +786,10 @@ export function ImageOptimizerModule({
 
                 {/* Étiquettes gauche / droite */}
                 <span className="absolute top-2.5 left-2.5 px-2 py-1 rounded bg-slate-950/85 text-white text-[11px] font-mono-num font-semibold pointer-events-none">
-                  Original · {formatBytes(compareItem.origSize)}
+                  {t('Original', 'Original')} · {formatBytes(compareItem.origSize)}
                 </span>
                 <span className="absolute top-2.5 right-2.5 px-2 py-1 rounded bg-ui-accent text-ui-accent-fg text-[11px] font-mono-num font-bold pointer-events-none">
-                  Optimisé · {formatBytes(compareItem.outSize || 0)}
+                  {t('Optimisé', 'Optimized')} · {formatBytes(compareItem.outSize || 0)}
                 </span>
 
                 {/* Contrôle transparent par-dessus l'image pour glisser directement */}
@@ -739,7 +799,7 @@ export function ImageOptimizerModule({
                   max={100}
                   value={splitPos}
                   onChange={(e) => setSplitPos(Number(e.target.value))}
-                  aria-label="Position du curseur avant/après"
+                  aria-label={t('Position du curseur avant/après', 'Before/after slider position')}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
                 />
               </div>
@@ -747,7 +807,10 @@ export function ImageOptimizerModule({
 
             <div className="px-4 py-3 border-t border-ui-border flex items-center justify-between gap-4 bg-ui-surface-muted">
               <span className="text-xs text-ui-ink-muted">
-                Glissez sur l’image ou utilisez le curseur pour comparer la netteté.
+                {t(
+                  'Glissez sur l’image ou utilisez le curseur pour comparer la netteté.',
+                  'Drag across the image or use the slider to compare sharpness.'
+                )}
               </span>
               <input
                 type="range"

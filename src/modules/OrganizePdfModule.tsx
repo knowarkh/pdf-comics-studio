@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { PDFDocument, degrees } from 'pdf-lib';
 import type { NotifyFn } from '../types';
+import { useI18n } from '../i18n';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import {
@@ -43,6 +44,7 @@ interface OrganizePdfModuleProps {
 }
 
 export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModuleProps) {
+  const { t } = useI18n();
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [sourceBytes, setSourceBytes] = useState<ArrayBuffer | null>(null);
   const [pages, setPages] = useState<OrganizedPdfPage[]>([]);
@@ -112,13 +114,13 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
       const file = Array.from(fileList).find(isPdfFile);
       if (!file) {
         setStatus('error');
-        setStatusMsg('Veuillez sélectionner un fichier PDF (.pdf).');
+        setStatusMsg(t('Veuillez sélectionner un fichier PDF (.pdf).', 'Please select a PDF file (.pdf).'));
         return;
       }
 
       setStatus('loading');
       setProgress(0);
-      setStatusMsg(`Ouverture de ${file.name}…`);
+      setStatusMsg(t(`Ouverture de ${file.name}…`, `Opening ${file.name}…`));
 
       const rendered: OrganizedPdfPage[] = [];
       try {
@@ -128,7 +130,12 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
         const total = pdf.numPages;
         try {
           for (let p = 1; p <= total; p++) {
-            setStatusMsg(`Génération des miniatures : page ${p} / ${total}…`);
+            setStatusMsg(
+              t(
+                `Génération des miniatures : page ${p} / ${total}…`,
+                `Generating thumbnails: page ${p} / ${total}…`
+              )
+            );
             setProgress((p / total) * 100);
             const { blob } = await renderPdfPageToBlob(pdf, p, {
               scale: 0.75,
@@ -157,18 +164,23 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
         setStatus('success');
         setProgress(undefined);
         setStatusMsg(
-          `"${file.name}" chargé (${total} page${total > 1 ? 's' : ''} · ${formatBytes(file.size)}).`
+          t(
+            `"${file.name}" chargé (${total} page${total > 1 ? 's' : ''} · ${formatBytes(file.size)}).`,
+            `"${file.name}" loaded (${total} page${total > 1 ? 's' : ''} · ${formatBytes(file.size)}).`
+          )
         );
       } catch (err) {
         rendered.forEach((item) => URL.revokeObjectURL(item.thumbUrl));
         setStatus('error');
         setProgress(undefined);
         setStatusMsg(
-          err instanceof Error ? err.message : 'Impossible de lire ou afficher ce fichier PDF.'
+          err instanceof Error
+            ? err.message
+            : t('Impossible de lire ou afficher ce fichier PDF.', 'Unable to read or display this PDF file.')
         );
       }
     },
-    [clearAllThumbs]
+    [clearAllThumbs, t]
   );
 
   useEffect(() => {
@@ -198,7 +210,13 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
     setPages((prev) =>
       prev.map((p) => ({ ...p, rotation: (p.rotation + delta + 360) % 360 }))
     );
-    onNotify('info', `Toutes les pages ont été pivotées de ${delta > 0 ? '+90°' : '-90°'}.`);
+    onNotify(
+      'info',
+      t(
+        `Toutes les pages ont été pivotées de ${delta > 0 ? '+90°' : '-90°'}.`,
+        `All pages rotated by ${delta > 0 ? '+90°' : '-90°'}.`
+      )
+    );
   };
 
   const removePage = (id: string) => {
@@ -218,8 +236,8 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
       }
     }, 8000);
 
-    onNotify('info', `Page #${idx + 1} supprimée.`, {
-      label: 'Annuler',
+    onNotify('info', t(`Page #${idx + 1} supprimée.`, `Page #${idx + 1} removed.`), {
+      label: t('Annuler', 'Undo'),
       onClick: () => {
         if (docSessionRef.current !== sessionAtDelete) return;
         const archivedIdx = deletedArchiveRef.current.findIndex((p) => p.id === removed.id);
@@ -275,12 +293,21 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
         if (prev) URL.revokeObjectURL(prev.url);
         return {
           url,
-          label: `Page #${displayIdx + 1} (originale p.${page.originalIndex + 1})`,
+          label: t(
+            `Page #${displayIdx + 1} (originale p.${page.originalIndex + 1})`,
+            `Page #${displayIdx + 1} (original p.${page.originalIndex + 1})`
+          ),
           rotation: page.rotation,
         };
       });
     } catch {
-      onNotify('error', "Impossible d'afficher l'aperçu agrandi de cette page.");
+      onNotify(
+        'error',
+        t(
+          "Impossible d'afficher l'aperçu agrandi de cette page.",
+          'Unable to display the enlarged preview for this page.'
+        )
+      );
     }
   };
 
@@ -296,7 +323,12 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
 
     setStatus('loading');
     setProgress(25);
-    setStatusMsg(`Construction du PDF (${subset.length} page${subset.length > 1 ? 's' : ''})…`);
+    setStatusMsg(
+      t(
+        `Construction du PDF (${subset.length} page${subset.length > 1 ? 's' : ''})…`,
+        `Building PDF (${subset.length} page${subset.length > 1 ? 's' : ''})…`
+      )
+    );
 
     try {
       const srcDoc = await PDFDocument.load(sourceBytes.slice(0), { ignoreEncryption: true });
@@ -324,14 +356,25 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
       setStatus('success');
       setProgress(undefined);
       setStatusMsg(
-        `"${filename}" téléchargé (${subset.length} page${subset.length > 1 ? 's' : ''} · ${formatBytes(blob.size)}).`
+        t(
+          `"${filename}" téléchargé (${subset.length} page${subset.length > 1 ? 's' : ''} · ${formatBytes(blob.size)}).`,
+          `"${filename}" downloaded (${subset.length} page${subset.length > 1 ? 's' : ''} · ${formatBytes(blob.size)}).`
+        )
       );
-      onNotify('success', `PDF généré : ${subset.length} page(s) (${formatBytes(blob.size)}).`);
+      onNotify(
+        'success',
+        t(
+          `PDF généré : ${subset.length} page(s) (${formatBytes(blob.size)}).`,
+          `PDF generated: ${subset.length} page(s) (${formatBytes(blob.size)}).`
+        )
+      );
     } catch (err) {
       setStatus('error');
       setProgress(undefined);
       setStatusMsg(
-        err instanceof Error ? err.message : 'Erreur lors de la génération du PDF.'
+        err instanceof Error
+          ? err.message
+          : t('Erreur lors de la génération du PDF.', 'Error while generating the PDF.')
       );
     }
   };
@@ -343,10 +386,13 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ui-border pb-4">
         <div>
           <h2 className="text-xl font-extrabold text-ui-ink">
-            Organiser / Découper un PDF
+            {t('Organiser / Découper un PDF', 'Organize / Split PDF')}
           </h2>
           <p className="text-sm text-ui-ink-muted mt-0.5">
-            Réordonnez les pages par glisser-déposer, pivotez à 90°, supprimez (avec annulation) ou extrayez une sélection précise.
+            {t(
+              'Réordonnez les pages par glisser-déposer, pivotez à 90°, supprimez (avec annulation) ou extrayez une sélection précise.',
+              'Reorder pages by drag-and-drop, rotate 90°, remove (with undo), or extract a specific selection.'
+            )}
           </p>
         </div>
 
@@ -357,7 +403,7 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5" />
-            Changer de PDF
+            {t('Changer de PDF', 'Change PDF')}
           </button>
         )}
         <input
@@ -376,11 +422,17 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
 
       {!sourceFile ? (
         <DropZone
-          title="Glissez-déposez un fichier PDF à organiser ou découper"
-          description="Toutes les pages s'affichent en miniatures pour réordonner, pivoter, supprimer ou extraire vers un nouveau PDF."
+          title={t(
+            'Glissez-déposez un fichier PDF à organiser ou découper',
+            'Drag and drop a PDF file to organize or split'
+          )}
+          description={t(
+            "Toutes les pages s'affichent en miniatures pour réordonner, pivoter, supprimer ou extraire vers un nouveau PDF.",
+            'All pages are displayed as thumbnails so you can reorder, rotate, delete, or extract them into a new PDF.'
+          )}
           accept=".pdf,application/pdf"
           multiple={false}
-          primaryButtonLabel="Importer un PDF"
+          primaryButtonLabel={t('Importer un PDF', 'Import a PDF')}
           onFiles={handleLoadPdf}
         />
       ) : (
@@ -393,21 +445,21 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
                 onClick={() => setPages((prev) => prev.map((p) => ({ ...p, selected: true })))}
                 className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
               >
-                Tout
+                {t('Tout', 'All')}
               </button>
               <button
                 type="button"
                 onClick={() => selectParity('odd')}
                 className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
               >
-                Impaires
+                {t('Impaires', 'Odd')}
               </button>
               <button
                 type="button"
                 onClick={() => selectParity('even')}
                 className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
               >
-                Paires
+                {t('Paires', 'Even')}
               </button>
               <button
                 type="button"
@@ -416,24 +468,24 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
                 }
                 className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
               >
-                Inverser
+                {t('Inverser', 'Invert')}
               </button>
               <button
                 type="button"
                 onClick={() => setPages((prev) => prev.map((p) => ({ ...p, selected: false })))}
                 className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
               >
-                Aucune
+                {t('Aucune', 'None')}
               </button>
 
               <button
                 type="button"
                 onClick={() => rotateAllPages(90)}
-                title="Pivoter toutes les pages de +90°"
+                title={t('Pivoter toutes les pages de +90°', 'Rotate all pages +90°')}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
               >
                 <RotateCw className="w-3.5 h-3.5" />
-                Tout +90°
+                {t('Tout +90°', 'All +90°')}
               </button>
 
               <div className="flex items-center gap-1.5 pl-1">
@@ -442,8 +494,8 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
                   value={rangeText}
                   onChange={(e) => setRangeText(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && applyRangeSelection()}
-                  placeholder="Plage ex: 1-3, 5"
-                  aria-label="Plage de pages à sélectionner"
+                  placeholder={t('Plage ex: 1-3, 5', 'Range e.g. 1-3, 5')}
+                  aria-label={t('Plage de pages à sélectionner', 'Page range to select')}
                   className="w-32 px-2.5 py-1.5 text-xs rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink focus:outline-none focus:border-ui-accent"
                 />
                 <button
@@ -451,7 +503,7 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
                   onClick={applyRangeSelection}
                   className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
                 >
-                  Appliquer
+                  {t('Appliquer', 'Apply')}
                 </button>
               </div>
             </div>
@@ -460,21 +512,21 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
               <button
                 type="button"
                 disabled={selectedPages.length === 0 || status === 'loading'}
-                onClick={() => buildAndDownloadPdf(selectedPages, 'extrait')}
+                onClick={() => buildAndDownloadPdf(selectedPages, t('extrait', 'extracted'))}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border border-ui-accent text-ui-accent-text bg-ui-accent-soft hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Scissors className="w-3.5 h-3.5" />
-                Extraire ({selectedPages.length})
+                {t('Extraire', 'Extract')} ({selectedPages.length})
               </button>
 
               <button
                 type="button"
                 disabled={pages.length === 0 || status === 'loading'}
-                onClick={() => buildAndDownloadPdf(pages, 'organise')}
+                onClick={() => buildAndDownloadPdf(pages, t('organise', 'organized'))}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold ui-btn-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
-                Télécharger tout ({pages.length} p.)
+                {t(`Télécharger tout (${pages.length} p.)`, `Download all (${pages.length} p.)`)}
               </button>
             </div>
           </div>
@@ -552,8 +604,8 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
                         e.stopPropagation();
                         void openPagePreview(page, idx);
                       }}
-                      title="Aperçu agrandi"
-                      aria-label={`Aperçu agrandi page ${idx + 1}`}
+                      title={t('Aperçu agrandi', 'Enlarged preview')}
+                      aria-label={t(`Aperçu agrandi page ${idx + 1}`, `Enlarged preview page ${idx + 1}`)}
                       className="absolute top-2 right-2 w-6 h-6 rounded-md bg-slate-950/75 hover:bg-ui-accent hover:text-ui-accent-fg text-white flex items-center justify-center transition-colors cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" />
@@ -574,8 +626,8 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
                       <button
                         type="button"
                         onClick={() => rotatePage(page.id, -90)}
-                        title="Pivoter -90°"
-                        aria-label="Pivoter à gauche"
+                        title={t('Pivoter -90°', 'Rotate -90°')}
+                        aria-label={t('Pivoter à gauche', 'Rotate left')}
                         className="p-1 rounded border border-ui-border-strong bg-ui-surface text-ui-ink hover:border-ui-accent cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" />
@@ -583,8 +635,8 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
                       <button
                         type="button"
                         onClick={() => rotatePage(page.id, 90)}
-                        title="Pivoter +90°"
-                        aria-label="Pivoter à droite"
+                        title={t('Pivoter +90°', 'Rotate +90°')}
+                        aria-label={t('Pivoter à droite', 'Rotate right')}
                         className="p-1 rounded border border-ui-border-strong bg-ui-surface text-ui-ink hover:border-ui-accent cursor-pointer"
                       >
                         <RotateCw className="w-3 h-3" />
@@ -592,8 +644,8 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
                       <button
                         type="button"
                         onClick={() => removePage(page.id)}
-                        title="Supprimer cette page"
-                        aria-label="Supprimer cette page"
+                        title={t('Supprimer cette page', 'Remove this page')}
+                        aria-label={t('Supprimer cette page', 'Remove this page')}
                         className="p-1 rounded border border-ui-border-strong bg-ui-surface text-ui-ink-muted hover:text-rose-500 hover:border-rose-500 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -623,7 +675,7 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
               className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ui-btn-primary cursor-pointer"
             >
               <X className="w-4 h-4" />
-              Fermer
+              {t('Fermer', 'Close')}
             </button>
           </div>
           <img

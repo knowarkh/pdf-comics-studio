@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import type { NotifyFn } from '../types';
+import { useI18n } from '../i18n';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import {
@@ -58,12 +59,13 @@ interface ImagesToPdfModuleProps {
 }
 
 export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModuleProps) {
+  const { t } = useI18n();
   const [images, setImages] = useState<ImageQueueItem[]>([]);
   const [pageFormat, setPageFormat] = useState<PageFormat>('a4');
   const [orientation, setOrientation] = useState<Orientation>('auto');
   const [margin, setMargin] = useState<MarginPreset>('none');
   const [jpegQuality, setJpegQuality] = useState(88);
-  const [outputName, setOutputName] = useState('images-converties');
+  const [outputName, setOutputName] = useState(() => t('images-converties', 'converted-images'));
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -90,7 +92,12 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
 
     if (!files.length) {
       setStatus('error');
-      setStatusMsg('Veuillez sélectionner des images (PNG, JPG, WebP, AVIF).');
+      setStatusMsg(
+        t(
+          'Veuillez sélectionner des images (PNG, JPG, WebP, AVIF).',
+          'Please select images (PNG, JPG, WebP, AVIF).'
+        )
+      );
       return;
     }
 
@@ -100,7 +107,12 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      setStatusMsg(`Chargement de l'image ${i + 1} / ${files.length}…`);
+      setStatusMsg(
+        t(
+          `Chargement de l'image ${i + 1} / ${files.length}…`,
+          `Loading image ${i + 1} / ${files.length}…`
+        )
+      );
       setProgress(((i + 1) / files.length) * 100);
       const src = URL.createObjectURL(file);
       const dims = await loadImageDimensions(src);
@@ -124,14 +136,22 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
       setStatus('success');
       setProgress(undefined);
       setStatusMsg(
-        `${loaded.length} image${loaded.length > 1 ? 's' : ''} ajoutée${loaded.length > 1 ? 's' : ''}.`
+        t(
+          `${loaded.length} image${loaded.length > 1 ? 's' : ''} ajoutée${loaded.length > 1 ? 's' : ''}.`,
+          `${loaded.length} image${loaded.length > 1 ? 's' : ''} added.`
+        )
       );
     } else {
       setStatus('error');
       setProgress(undefined);
-      setStatusMsg("Aucune image valide n'a pu être chargée.");
+      setStatusMsg(
+        t(
+          "Aucune image valide n'a pu être chargée.",
+          'No valid image could be loaded.'
+        )
+      );
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (incomingFiles && incomingFiles.token !== lastTokenRef.current) {
@@ -177,7 +197,12 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
 
       for (let i = 0; i < images.length; i++) {
         const item = images[i];
-        setStatusMsg(`Intégration de l'image ${i + 1} / ${images.length}…`);
+        setStatusMsg(
+          t(
+            `Intégration de l'image ${i + 1} / ${images.length}…`,
+            `Embedding image ${i + 1} / ${images.length}…`
+          )
+        );
         setProgress(((i + 0.5) / images.length) * 90);
 
         const { blob, width: imgW, height: imgH } = await convertImageToBlob(
@@ -220,24 +245,35 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
         page.drawImage(embedded, { x, y, width: drawW, height: drawH });
       }
 
-      setStatusMsg('Finalisation du fichier PDF…');
+      setStatusMsg(t('Finalisation du fichier PDF…', 'Finalizing PDF file…'));
       setProgress(95);
       const pdfBytes = await pdfDoc.save();
       const blob = pdfBytesToBlob(pdfBytes);
-      const filename = `${slugifyFilename(outputName, 'images-converties')}.pdf`;
+      const filename = `${slugifyFilename(outputName, t('images-converties', 'converted-images'))}.pdf`;
       downloadBlob(blob, filename);
 
       setStatus('success');
       setProgress(undefined);
       setStatusMsg(
-        `"${filename}" généré (${images.length} page${images.length > 1 ? 's' : ''} · ${formatBytes(blob.size)}).`
+        t(
+          `"${filename}" généré (${images.length} page${images.length > 1 ? 's' : ''} · ${formatBytes(blob.size)}).`,
+          `"${filename}" generated (${images.length} page${images.length > 1 ? 's' : ''} · ${formatBytes(blob.size)}).`
+        )
       );
-      onNotify('success', `PDF généré (${images.length} pages · ${formatBytes(blob.size)}).`);
+      onNotify(
+        'success',
+        t(
+          `PDF généré (${images.length} page${images.length > 1 ? 's' : ''} · ${formatBytes(blob.size)}).`,
+          `PDF generated (${images.length} page${images.length > 1 ? 's' : ''} · ${formatBytes(blob.size)}).`
+        )
+      );
     } catch (err) {
       setStatus('error');
       setProgress(undefined);
       setStatusMsg(
-        err instanceof Error ? err.message : 'Erreur lors de la création du PDF.'
+        err instanceof Error
+          ? err.message
+          : t('Erreur lors de la création du PDF.', 'Error while creating the PDF.')
       );
     }
   };
@@ -245,7 +281,7 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
   // Calcul des dimensions en direct pour l'aperçu de la 1re page
   const firstImg = images[0];
   let previewRatio = 210 / 297;
-  let previewDimsLabel = '21 × 29,7 cm';
+  let previewDimsLabel = t('21 × 29,7 cm', '21 × 29.7 cm');
   if (firstImg) {
     if (pageFormat === 'fit') {
       previewRatio = firstImg.w / Math.max(1, firstImg.h);
@@ -269,10 +305,13 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ui-border pb-4">
         <div>
           <h2 className="text-xl font-extrabold text-ui-ink">
-            Images → PDF
+            {t('Images → PDF', 'Images → PDF')}
           </h2>
           <p className="text-sm text-ui-ink-muted mt-0.5">
-            Convertissez un lot d’images en un document PDF calibré avec aperçu en direct du cadrage.
+            {t(
+              'Convertissez un lot d’images en un document PDF calibré avec aperçu en direct du cadrage.',
+              'Convert a batch of images into a calibrated PDF document with live framing preview.'
+            )}
           </p>
         </div>
 
@@ -284,13 +323,14 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
-              Ajouter images
+              {t('Ajouter images', 'Add images')}
             </button>
             <button
               type="button"
               onClick={() =>
                 setImages((prev) => [...prev].sort((a, b) => naturalCompare(a.name, b.name)))
               }
+              title={t('Trier par nom (A→Z)', 'Sort by name (A→Z)')}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
             >
               <ArrowDownAZ className="w-3.5 h-3.5" />
@@ -302,7 +342,7 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-rose-500 hover:text-rose-500 cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Vider
+              {t('Vider', 'Clear')}
             </button>
           </div>
         )}
@@ -323,11 +363,14 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
 
       {images.length === 0 ? (
         <DropZone
-          title="Glissez-déposez vos images ici"
-          description="PNG, JPG, WebP ou AVIF. Réorganisez-les librement, ajustez le format de page et la compression, puis générez votre PDF."
+          title={t('Glissez-déposez vos images ici', 'Drag and drop your images here')}
+          description={t(
+            'PNG, JPG, WebP ou AVIF. Réorganisez-les librement, ajustez le format de page et la compression, puis générez votre PDF.',
+            'PNG, JPG, WebP, or AVIF. Reorder them freely, adjust page size and compression, then generate your PDF.'
+          )}
           accept="image/*"
           multiple
-          primaryButtonLabel="Sélectionner des images"
+          primaryButtonLabel={t('Sélectionner des images', 'Select images')}
           onFiles={handleAddFiles}
         />
       ) : (
@@ -335,7 +378,12 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
           {/* Grille d'images réordonnables */}
           <div className="lg:col-span-3 space-y-3">
             <div className="flex items-center justify-between text-xs text-ui-ink-muted">
-              <span>Glissez-déposez les vignettes pour changer l’ordre des pages.</span>
+              <span>
+                {t(
+                  'Glissez-déposez les vignettes pour changer l’ordre des pages.',
+                  'Drag and drop thumbnails to change page order.'
+                )}
+              </span>
               <span className="font-mono-num">
                 {images.length} image{images.length > 1 ? 's' : ''} ·{' '}
                 {formatBytes(images.reduce((a, b) => a + b.size, 0))}
@@ -393,7 +441,7 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
                       <button
                         type="button"
                         onClick={() => removeImage(img.id)}
-                        aria-label="Retirer cette image"
+                        aria-label={t('Retirer cette image', 'Remove this image')}
                         className="absolute top-2 right-2 w-6 h-6 rounded-md bg-slate-950/80 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -434,14 +482,14 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
           {/* Panneau paramètres + aperçu live de la 1re page */}
           <div className="rounded-xl border border-ui-border bg-ui-surface ui-card p-5 space-y-4">
             <h3 className="text-sm font-bold text-ui-ink">
-              Paramètres du PDF
+              {t('Paramètres du PDF', 'PDF settings')}
             </h3>
 
             {/* Aperçu temps réel de la mise en page */}
             {firstImg && (
               <div className="rounded-lg bg-ui-surface-muted border border-ui-border p-3 flex flex-col items-center gap-2">
                 <div className="w-full flex items-center justify-between text-[11px] text-ui-ink-muted">
-                  <span>Aperçu page 1</span>
+                  <span>{t('Aperçu page 1', 'Page 1 preview')}</span>
                   <span className="font-mono-num">{previewDimsLabel}</span>
                 </div>
                 <div className="h-36 w-full flex items-center justify-center">
@@ -454,7 +502,7 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
                   >
                     <img
                       src={firstImg.src}
-                      alt="Aperçu mise en page"
+                      alt={t('Aperçu mise en page', 'Layout preview')}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-contain block"
                     />
@@ -465,47 +513,47 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-ui-ink-muted">
-                Format de page
+                {t('Format de page', 'Page size')}
               </label>
               <select
                 value={pageFormat}
                 onChange={(e) => setPageFormat(e.target.value as PageFormat)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
               >
-                <option value="fit">Adapté à chaque image</option>
-                <option value="a4">A4 (21 × 29,7 cm)</option>
-                <option value="a5">A5 (14,8 × 21 cm)</option>
-                <option value="comic-us">Comic US (16,5 × 24 cm)</option>
+                <option value="fit">{t('Adapté à chaque image', 'Fit to each image')}</option>
+                <option value="a4">{t('A4 (21 × 29,7 cm)', 'A4 (21 × 29.7 cm)')}</option>
+                <option value="a5">{t('A5 (14,8 × 21 cm)', 'A5 (14.8 × 21 cm)')}</option>
+                <option value="comic-us">{t('Comic US (16,5 × 24 cm)', 'US Comic (16.5 × 24 cm)')}</option>
               </select>
             </div>
 
             {pageFormat !== 'fit' && (
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-ui-ink-muted">
-                  Orientation
+                  {t('Orientation', 'Orientation')}
                 </label>
                 <select
                   value={orientation}
                   onChange={(e) => setOrientation(e.target.value as Orientation)}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
                 >
-                  <option value="auto">Automatique (selon l’image)</option>
-                  <option value="portrait">Portrait</option>
-                  <option value="landscape">Paysage</option>
+                  <option value="auto">{t('Automatique (selon l’image)', 'Automatic (per image)')}</option>
+                  <option value="portrait">{t('Portrait', 'Portrait')}</option>
+                  <option value="landscape">{t('Paysage', 'Landscape')}</option>
                 </select>
               </div>
             )}
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-ui-ink-muted">
-                Marges
+                {t('Marges', 'Margins')}
               </label>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
-                    { id: 'none', label: 'Aucune' },
-                    { id: 'small', label: 'Petite' },
-                    { id: 'normal', label: 'Normale' },
+                    { id: 'none', label: t('Aucune', 'None') },
+                    { id: 'small', label: t('Petite', 'Small') },
+                    { id: 'normal', label: t('Normale', 'Normal') },
                   ] as const
                 ).map((m) => (
                   <button
@@ -527,7 +575,7 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-ui-ink-muted">
-                  Qualité JPEG
+                  {t('Qualité JPEG', 'JPEG quality')}
                 </label>
                 <span className="text-xs font-mono-num font-bold text-ui-accent-text">
                   {jpegQuality} %
@@ -546,7 +594,7 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-ui-ink-muted">
-                Nom du PDF
+                {t('Nom du PDF', 'PDF filename')}
               </label>
               <div className="flex items-center">
                 <input
@@ -568,7 +616,7 @@ export function ImagesToPdfModule({ incomingFiles, onNotify }: ImagesToPdfModule
               className="w-full py-2.5 px-4 rounded-lg text-sm font-bold ui-btn-primary disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2"
             >
               <Download className="w-4 h-4" />
-              Générer et télécharger le PDF
+              {t('Générer et télécharger le PDF', 'Generate and download PDF')}
             </button>
           </div>
         </div>

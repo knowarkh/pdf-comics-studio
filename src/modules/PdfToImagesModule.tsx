@@ -9,6 +9,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { ComicPage } from '../types';
+import { useI18n } from '../i18n';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import {
@@ -34,6 +35,7 @@ interface PdfToImagesModuleProps {
 }
 
 export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModuleProps) {
+  const { t } = useI18n();
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [format, setFormat] = useState<ImageFormat>('image/jpeg');
@@ -67,13 +69,15 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
     const file = Array.from(fileList).find(isPdfFile);
     if (!file) {
       setStatus('error');
-      setStatusMsg('Veuillez sélectionner un fichier PDF (.pdf).');
+      setStatusMsg(
+        t('Veuillez sélectionner un fichier PDF (.pdf).', 'Please select a PDF file (.pdf).')
+      );
       return;
     }
 
     setStatus('loading');
     setProgress(20);
-    setStatusMsg(`Analyse de "${file.name}"…`);
+    setStatusMsg(t(`Analyse de "${file.name}"…`, `Analyzing "${file.name}"…`));
     try {
       const pdf = await loadPdfDocument(file);
       let count: number;
@@ -90,13 +94,18 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
       setStatus('success');
       setProgress(undefined);
       setStatusMsg(
-        `"${file.name}" prêt (${count} page${count > 1 ? 's' : ''} · ${formatBytes(file.size)}). Configurez les options et lancez la conversion.`
+        t(
+          `"${file.name}" prêt (${count} page${count > 1 ? 's' : ''} · ${formatBytes(file.size)}). Configurez les options et lancez la conversion.`,
+          `"${file.name}" ready (${count} page${count > 1 ? 's' : ''} · ${formatBytes(file.size)}). Configure options and start conversion.`
+        )
       );
     } catch (err) {
       setStatus('error');
       setProgress(undefined);
       setStatusMsg(
-        err instanceof Error ? err.message : 'Impossible de lire ce fichier PDF.'
+        err instanceof Error
+          ? err.message
+          : t('Impossible de lire ce fichier PDF.', 'Unable to read this PDF file.')
       );
     }
   };
@@ -114,7 +123,12 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
 
     if (targetPages.length === 0) {
       setStatus('error');
-      setStatusMsg(`Plage de pages invalide. Indiquez des numéros entre 1 et ${numPages}.`);
+      setStatusMsg(
+        t(
+          `Plage de pages invalide. Indiquez des numéros entre 1 et ${numPages}.`,
+          `Invalid page range. Enter page numbers between 1 and ${numPages}.`
+        )
+      );
       return;
     }
 
@@ -132,7 +146,12 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
 
         for (let i = 0; i < targetPages.length; i++) {
           const pageNum = targetPages[i];
-          setStatusMsg(`Conversion page ${pageNum} (${i + 1} / ${targetPages.length})…`);
+          setStatusMsg(
+            t(
+              `Conversion page ${pageNum} (${i + 1} / ${targetPages.length})…`,
+              `Converting page ${pageNum} (${i + 1} / ${targetPages.length})…`
+            )
+          );
           setProgress(((i + 1) / targetPages.length) * 100);
 
           const { blob, width, height } = await renderPdfPageToBlob(pdf, pageNum, {
@@ -159,15 +178,29 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
       setProgress(undefined);
       const totalSize = output.reduce((acc, r) => acc + r.blob.size, 0);
       setStatusMsg(
-        `${output.length} image${output.length > 1 ? 's' : ''} générée${output.length > 1 ? 's' : ''} (${formatBytes(totalSize)} au total).`
+        t(
+          `${output.length} image${output.length > 1 ? 's' : ''} générée${output.length > 1 ? 's' : ''} (${formatBytes(totalSize)} au total).`,
+          `${output.length} image${output.length > 1 ? 's' : ''} generated (${formatBytes(totalSize)} total).`
+        )
       );
-      onNotify('success', `${output.length} page(s) convertie(s) en ${ext.toUpperCase()}.`);
+      onNotify(
+        'success',
+        t(
+          `${output.length} page(s) convertie(s) en ${ext.toUpperCase()}.`,
+          `${output.length} page(s) converted to ${ext.toUpperCase()}.`
+        )
+      );
     } catch (err) {
       output.forEach((item) => URL.revokeObjectURL(item.url));
       setStatus('error');
       setProgress(undefined);
       setStatusMsg(
-        err instanceof Error ? err.message : 'Erreur pendant la conversion du PDF en images.'
+        err instanceof Error
+          ? err.message
+          : t(
+              'Erreur pendant la conversion du PDF en images.',
+              'Error while converting the PDF to images.'
+            )
       );
     }
   };
@@ -176,7 +209,9 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
     if (!rendered.length || !pdfFile) return;
     setStatus('loading');
     setProgress(50);
-    setStatusMsg(`Création de l’archive .${extension}…`);
+    setStatusMsg(
+      t(`Création de l’archive .${extension}…`, `Creating .${extension} archive…`)
+    );
 
     try {
       const zip = new JSZip();
@@ -190,12 +225,27 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
 
       setStatus('success');
       setProgress(undefined);
-      setStatusMsg(`Archive "${filename}" téléchargée (${formatBytes(blob.size)}).`);
-      onNotify('success', `Archive .${extension.toUpperCase()} téléchargée.`);
+      setStatusMsg(
+        t(
+          `Archive "${filename}" téléchargée (${formatBytes(blob.size)}).`,
+          `Archive "${filename}" downloaded (${formatBytes(blob.size)}).`
+        )
+      );
+      onNotify(
+        'success',
+        t(
+          `Archive .${extension.toUpperCase()} téléchargée.`,
+          `.${extension.toUpperCase()} archive downloaded.`
+        )
+      );
     } catch (err) {
       setStatus('error');
       setProgress(undefined);
-      setStatusMsg(err instanceof Error ? err.message : "Erreur lors de la création de l'archive.");
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : t("Erreur lors de la création de l'archive.", 'Error while creating the archive.')
+      );
     }
   };
 
@@ -221,10 +271,13 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ui-border pb-4">
         <div>
           <h2 className="text-xl font-extrabold text-ui-ink">
-            PDF → Images / CBZ
+            {t('PDF → Images / CBZ', 'PDF → Images / CBZ')}
           </h2>
           <p className="text-sm text-ui-ink-muted mt-0.5">
-            Convertissez les pages d’un PDF en PNG, JPG ou WebP haute définition, exportez en ZIP / CBZ ou ouvrez dans le Studio BD.
+            {t(
+              'Convertissez les pages d’un PDF en PNG, JPG ou WebP haute définition, exportez en ZIP / CBZ ou ouvrez dans le Studio BD.',
+              'Convert PDF pages to high-definition PNG, JPG, or WebP, export as ZIP / CBZ, or open in Comics Studio.'
+            )}
           </p>
         </div>
 
@@ -235,7 +288,7 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink hover:border-ui-accent cursor-pointer whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5" />
-            Changer de PDF
+            {t('Changer de PDF', 'Change PDF')}
           </button>
         )}
         <input
@@ -254,11 +307,14 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
 
       {!pdfFile ? (
         <DropZone
-          title="Glissez-déposez un fichier PDF à convertir"
-          description="Transformez chaque page en image haute définition, téléchargez en ZIP ou CBZ, ou envoyez directement votre BD dans le lecteur Flipbook 3D."
+          title={t('Glissez-déposez un fichier PDF à convertir', 'Drag and drop a PDF file to convert')}
+          description={t(
+            'Transformez chaque page en image haute définition, téléchargez en ZIP ou CBZ, ou envoyez directement votre BD dans le lecteur Flipbook 3D.',
+            'Turn each page into a high-definition image, download as ZIP or CBZ, or send your comic directly to the 3D Flipbook reader.'
+          )}
           accept=".pdf,application/pdf"
           multiple={false}
-          primaryButtonLabel="Importer un PDF"
+          primaryButtonLabel={t('Importer un PDF', 'Import a PDF')}
           onFiles={handleLoadPdf}
         />
       ) : (
@@ -267,38 +323,38 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
           <div className="rounded-xl border border-ui-border bg-ui-surface ui-card p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 items-end">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-ui-ink-muted">
-                Format de sortie
+                {t('Format de sortie', 'Output format')}
               </label>
               <select
                 value={format}
                 onChange={(e) => setFormat(e.target.value as ImageFormat)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
               >
-                <option value="image/jpeg">JPG (léger, recommandé)</option>
-                <option value="image/png">PNG (sans perte)</option>
-                <option value="image/webp">WebP (très compact)</option>
+                <option value="image/jpeg">{t('JPG (léger, recommandé)', 'JPG (lightweight, recommended)')}</option>
+                <option value="image/png">{t('PNG (sans perte)', 'PNG (lossless)')}</option>
+                <option value="image/webp">{t('WebP (très compact)', 'WebP (very compact)')}</option>
               </select>
             </div>
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-ui-ink-muted">
-                Résolution / Netteté
+                {t('Résolution / Netteté', 'Resolution / Sharpness')}
               </label>
               <select
                 value={scale}
                 onChange={(e) => setScale(Number(e.target.value))}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
               >
-                <option value={1}>1x — Standard (rapide)</option>
-                <option value={2}>2x — Haute définition (recommandé)</option>
-                <option value={3}>3x — Ultra HD (impression)</option>
+                <option value={1}>{t('1x — Standard (rapide)', '1x — Standard (fast)')}</option>
+                <option value={2}>{t('2x — Haute définition (recommandé)', '2x — High definition (recommended)')}</option>
+                <option value={3}>{t('3x — Ultra HD (impression)', '3x — Ultra HD (print)')}</option>
               </select>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex justify-between">
                 <label className="text-xs font-semibold text-ui-ink-muted">
-                  Qualité {format === 'image/png' ? '(PNG sans perte)' : ''}
+                  {t('Qualité', 'Quality')} {format === 'image/png' ? t('(PNG sans perte)', '(lossless PNG)') : ''}
                 </label>
                 {format !== 'image/png' && (
                   <span className="text-xs font-mono-num font-bold text-ui-accent-text">
@@ -320,7 +376,7 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-ui-ink-muted">
-                Pages ({numPages} au total)
+                {t(`Pages (${numPages} au total)`, `Pages (${numPages} total)`)}
               </label>
               <div className="flex items-center gap-1.5">
                 <select
@@ -328,15 +384,15 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
                   onChange={(e) => setRangeMode(e.target.value as 'all' | 'custom')}
                   className="px-2.5 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
                 >
-                  <option value="all">Toutes</option>
-                  <option value="custom">Plage</option>
+                  <option value="all">{t('Toutes', 'All')}</option>
+                  <option value="custom">{t('Plage', 'Range')}</option>
                 </select>
                 {rangeMode === 'custom' && (
                   <input
                     type="text"
                     value={rangeInput}
                     onChange={(e) => setRangeInput(e.target.value)}
-                    placeholder="ex: 1-5, 8"
+                    placeholder={t('ex: 1-5, 8', 'e.g. 1-5, 8')}
                     className="flex-1 min-w-0 px-2.5 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
                   />
                 )}
@@ -350,7 +406,7 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
               className="w-full py-2.5 px-4 rounded-lg text-sm font-bold ui-btn-primary disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Play className="w-4 h-4" />
-              Convertir en images
+              {t('Convertir en images', 'Convert to images')}
             </button>
           </div>
 
@@ -359,9 +415,11 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
             <>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ui-border bg-ui-surface ui-card p-3.5">
                 <div className="text-xs text-ui-ink-muted font-mono-num">
-                  {rendered.length} image{rendered.length > 1 ? 's' : ''} prête
-                  {rendered.length > 1 ? 's' : ''} ·{' '}
-                  {formatBytes(rendered.reduce((a, b) => a + b.blob.size, 0))}
+                  {t(
+                    `${rendered.length} image${rendered.length > 1 ? 's' : ''} prête${rendered.length > 1 ? 's' : ''}`,
+                    `${rendered.length} image${rendered.length > 1 ? 's' : ''} ready`
+                  )}{' '}
+                  · {formatBytes(rendered.reduce((a, b) => a + b.blob.size, 0))}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -371,7 +429,7 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer whitespace-nowrap"
                   >
                     <FileArchive className="w-4 h-4" />
-                    Tout en .ZIP
+                    {t('Tout en .ZIP', 'All as .ZIP')}
                   </button>
 
                   <button
@@ -380,7 +438,7 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer whitespace-nowrap"
                   >
                     <Archive className="w-4 h-4" />
-                    Archive .CBZ
+                    {t('Archive .CBZ', '.CBZ Archive')}
                   </button>
 
                   <button
@@ -389,7 +447,7 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold ui-btn-primary cursor-pointer whitespace-nowrap"
                   >
                     <BookOpen className="w-4 h-4" />
-                    Envoyer directement dans le Studio BD
+                    {t('Envoyer directement dans le Studio BD', 'Send directly to Comics Studio')}
                   </button>
                 </div>
               </div>
@@ -420,8 +478,8 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
                       <button
                         type="button"
                         onClick={() => downloadBlob(item.blob, item.name)}
-                        title={`Télécharger ${item.name}`}
-                        aria-label={`Télécharger page ${item.pageNumber}`}
+                        title={t(`Télécharger ${item.name}`, `Download ${item.name}`)}
+                        aria-label={t(`Télécharger page ${item.pageNumber}`, `Download page ${item.pageNumber}`)}
                         className="p-1.5 rounded-lg border border-ui-border-strong bg-ui-surface text-ui-ink hover:border-ui-accent hover:text-ui-accent-text cursor-pointer shrink-0"
                       >
                         <Download className="w-3.5 h-3.5" />

@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { NotifyFn } from '../types';
+import { useI18n } from '../i18n';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import {
@@ -66,6 +67,7 @@ const MAX_COMIC_INFO_XML_BYTES = 2 * 1024 * 1024;
 const MAX_COVER_IMAGE_BYTES = 30 * 1024 * 1024;
 
 export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
+  const { t, locale } = useI18n();
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [fileMode, setFileMode] = useState<'pdf' | 'cbz' | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
@@ -107,12 +109,12 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
   const handleLoadFile = async (incoming: FileList | File[]) => {
     const file = Array.from(incoming).find((f) => isPdfFile(f) || isCbzFile(f));
     if (!file) {
-      onNotify('error', 'Veuillez sélectionner un fichier .pdf ou .cbz.');
+      onNotify('error', t('Veuillez sélectionner un fichier .pdf ou .cbz.', 'Please select a .pdf or .cbz file.'));
       return;
     }
 
     setStatus('loading');
-    setStatusMsg(`Lecture des métadonnées de ${file.name}…`);
+    setStatusMsg(t(`Lecture des métadonnées de ${file.name}…`, `Reading metadata from ${file.name}…`));
     setProgress(undefined);
     setManagedCoverUrl(null);
     setHasExistingComicInfo(false);
@@ -124,7 +126,10 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
         if (doc.isEncrypted) {
           onNotify(
             'info',
-            'Ce PDF est protégé par chiffrement : la lecture ou la réécriture des métadonnées peut être limitée.'
+            t(
+              'Ce PDF est protégé par chiffrement : la lecture ou la réécriture des métadonnées peut être limitée.',
+              'This PDF is encrypted: reading or rewriting metadata may be restricted.'
+            )
           );
         }
 
@@ -137,6 +142,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
         const createdDate = doc.getCreationDate();
         const modifiedDate = doc.getModificationDate();
+        const dateLocale = locale === 'en' ? 'en-US' : 'fr-FR';
 
         setPdfForm({
           title: doc.getTitle() ?? '',
@@ -147,8 +153,8 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
           producer: doc.getProducer() ?? '',
         });
         setPdfDates({
-          created: createdDate ? createdDate.toLocaleDateString('fr-FR') : undefined,
-          modified: modifiedDate ? modifiedDate.toLocaleDateString('fr-FR') : undefined,
+          created: createdDate ? createdDate.toLocaleDateString(dateLocale) : undefined,
+          modified: modifiedDate ? modifiedDate.toLocaleDateString(dateLocale) : undefined,
         });
         setPageCount(doc.getPageCount());
         setFileMode('pdf');
@@ -175,7 +181,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
       } else {
         // Mode CBZ
         if (file.size > MAX_CBZ_ARCHIVE_BYTES) {
-          throw new Error('Archive CBZ trop volumineuse (> 450 Mo).');
+          throw new Error(t('Archive CBZ trop volumineuse (> 450 Mo).', 'CBZ archive is too large (> 450 MB).'));
         }
         const zip = await JSZip.loadAsync(file);
         const entries = Object.values(zip.files);
@@ -200,7 +206,12 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
         if (comicInfoEntry) {
           const xmlBytes = await comicInfoEntry.async('uint8array');
           if (xmlBytes.byteLength > MAX_COMIC_INFO_XML_BYTES) {
-            throw new Error('Fichier ComicInfo.xml anormalement volumineux (> 2 Mo).');
+            throw new Error(
+              t(
+                'Fichier ComicInfo.xml anormalement volumineux (> 2 Mo).',
+                'ComicInfo.xml file is abnormally large (> 2 MB).'
+              )
+            );
           }
           const xmlText = new TextDecoder('utf-8').decode(xmlBytes);
           parsed = parseComicInfoXml(xmlText, imageEntries.length);
@@ -232,7 +243,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
       }
     } catch (err) {
       setStatus('error');
-      setStatusMsg(err instanceof Error ? err.message : 'Impossible de lire ce fichier.');
+      setStatusMsg(err instanceof Error ? err.message : t('Impossible de lire ce fichier.', 'Unable to read this file.'));
     }
   };
 
@@ -240,7 +251,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
     if (!sourceFile || fileMode !== 'pdf') return;
     setSaving(true);
     setStatus('loading');
-    setStatusMsg('Mise à jour des métadonnées PDF…');
+    setStatusMsg(t('Mise à jour des métadonnées PDF…', 'Updating PDF metadata…'));
     setProgress(40);
 
     try {
@@ -267,12 +278,21 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
       setStatus('success');
       setProgress(undefined);
-      setStatusMsg(`Métadonnées PDF enregistrées (${formatBytes(blob.size)}).`);
-      onNotify('success', 'PDF mis à jour téléchargé.');
+      setStatusMsg(
+        t(
+          `Métadonnées PDF enregistrées (${formatBytes(blob.size)}).`,
+          `PDF metadata saved (${formatBytes(blob.size)}).`
+        )
+      );
+      onNotify('success', t('PDF mis à jour téléchargé.', 'Updated PDF downloaded.'));
     } catch (err) {
       setStatus('error');
       setProgress(undefined);
-      setStatusMsg(err instanceof Error ? err.message : 'Erreur lors de la sauvegarde du PDF.');
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : t('Erreur lors de la sauvegarde du PDF.', 'Error while saving the PDF.')
+      );
     } finally {
       setSaving(false);
     }
@@ -280,14 +300,25 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
   const handleClearPdfMetadata = () => {
     setPdfForm(EMPTY_PDF_META);
-    onNotify('info', 'Champs vidés. Cliquez sur « Télécharger le PDF » pour anonymiser le fichier.');
+    onNotify(
+      'info',
+      t(
+        'Champs vidés. Cliquez sur « Télécharger le PDF » pour anonymiser le fichier.',
+        'Fields cleared. Click "Download PDF" to anonymize the file.'
+      )
+    );
   };
 
   const handleSaveCbz = async () => {
     if (!sourceFile || fileMode !== 'cbz') return;
     setSaving(true);
     setStatus('loading');
-    setStatusMsg('Intégration de ComicInfo.xml dans le fichier .cbz…');
+    setStatusMsg(
+      t(
+        'Intégration de ComicInfo.xml dans le fichier .cbz…',
+        'Embedding ComicInfo.xml into the .cbz file…'
+      )
+    );
     setProgress(10);
 
     try {
@@ -304,7 +335,10 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
       if (keptEntries.length > MAX_CBZ_ENTRIES) {
         throw new Error(
-          `Archive trop volumineuse (${keptEntries.length} fichiers détectés, maximum ${MAX_CBZ_ENTRIES}).`
+          t(
+            `Archive trop volumineuse (${keptEntries.length} fichiers détectés, maximum ${MAX_CBZ_ENTRIES}).`,
+            `Archive is too large (${keptEntries.length} files detected, maximum ${MAX_CBZ_ENTRIES}).`
+          )
         );
       }
 
@@ -317,7 +351,10 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
         decompressedTotal += data.byteLength;
         if (decompressedTotal > MAX_CBZ_ARCHIVE_BYTES) {
           throw new Error(
-            'Taille décompressée excessive (> 450 Mo). Opération interrompue pour protéger le navigateur.'
+            t(
+              'Taille décompressée excessive (> 450 Mo). Opération interrompue pour protéger le navigateur.',
+              'Uncompressed size is too large (> 450 MB). Operation aborted to protect the browser.'
+            )
           );
         }
         outZip.file(safePath, data, { compression: 'STORE' });
@@ -340,12 +377,24 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
       setHasExistingComicInfo(true);
       setStatus('success');
       setProgress(undefined);
-      setStatusMsg(`Archive .cbz mise à jour avec ComicInfo.xml (${formatBytes(blob.size)}).`);
-      onNotify('success', 'Archive .cbz téléchargée avec ComicInfo.xml.');
+      setStatusMsg(
+        t(
+          `Archive .cbz mise à jour avec ComicInfo.xml (${formatBytes(blob.size)}).`,
+          `CBZ archive updated with ComicInfo.xml (${formatBytes(blob.size)}).`
+        )
+      );
+      onNotify(
+        'success',
+        t('Archive .cbz téléchargée avec ComicInfo.xml.', 'CBZ archive downloaded with ComicInfo.xml.')
+      );
     } catch (err) {
       setStatus('error');
       setProgress(undefined);
-      setStatusMsg(err instanceof Error ? err.message : 'Erreur lors de la mise à jour du .cbz.');
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : t('Erreur lors de la mise à jour du .cbz.', 'Error while updating the .cbz archive.')
+      );
     } finally {
       setSaving(false);
     }
@@ -354,7 +403,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
   const handleDownloadXmlOnly = () => {
     const blob = new Blob([xmlPreview], { type: 'application/xml;charset=utf-8' });
     downloadBlob(blob, 'ComicInfo.xml');
-    onNotify('success', 'Fichier ComicInfo.xml téléchargé.');
+    onNotify('success', t('Fichier ComicInfo.xml téléchargé.', 'ComicInfo.xml file downloaded.'));
   };
 
   return (
@@ -362,9 +411,14 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
       {/* Barre supérieure */}
       <div className="px-6 py-4 border-b border-ui-border bg-ui-sidebar flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-extrabold text-ui-ink">Métadonnées PDF &amp; ComicInfo.xml (CBZ)</h1>
+          <h1 className="text-lg font-extrabold text-ui-ink">
+            {t('Métadonnées PDF & ComicInfo.xml (CBZ)', 'PDF Metadata & ComicInfo.xml (CBZ)')}
+          </h1>
           <p className="text-xs text-ui-ink-muted">
-            Consultez, nettoyez ou enrichissez les propriétés d’un PDF ou la fiche ComicInfo.xml d’une archive .cbz.
+            {t(
+              'Consultez, nettoyez ou enrichissez les propriétés d’un PDF ou la fiche ComicInfo.xml d’une archive .cbz.',
+              'View, clean, or enrich PDF properties or the ComicInfo.xml metadata of a .cbz archive.'
+            )}
           </p>
         </div>
 
@@ -376,7 +430,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
-              Autre fichier
+              {t('Autre fichier', 'Other file')}
             </button>
 
             {fileMode === 'pdf' && (
@@ -387,7 +441,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer"
                 >
                   <Eraser className="w-3.5 h-3.5" />
-                  Tout effacer
+                  {t('Tout effacer', 'Clear all')}
                 </button>
                 <button
                   type="button"
@@ -396,7 +450,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold ui-btn-primary disabled:opacity-45 cursor-pointer"
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                  Télécharger le PDF
+                  {t('Télécharger le PDF', 'Download PDF')}
                 </button>
               </>
             )}
@@ -409,7 +463,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer"
                 >
                   <FileCode className="w-3.5 h-3.5" />
-                  XML seul
+                  {t('XML seul', 'XML only')}
                 </button>
                 <button
                   type="button"
@@ -418,7 +472,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold ui-btn-primary disabled:opacity-45 cursor-pointer"
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                  Télécharger le .cbz
+                  {t('Télécharger le .cbz', 'Download .cbz')}
                 </button>
               </>
             )}
@@ -444,11 +498,14 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
           {!sourceFile ? (
             <DropZone
-              title="Déposez un fichier .PDF ou une archive .CBZ"
-              description="Pour un PDF : éditez ou anonymisez Titre, Auteur, Sujet et Mots-clés. Pour un .cbz : lisez et générez un fichier standard ComicInfo.xml compatible Komga, Kavita, Panels et CDisplayEx."
+              title={t('Déposez un fichier .PDF ou une archive .CBZ', 'Drop a .PDF file or .CBZ archive')}
+              description={t(
+                'Pour un PDF : éditez ou anonymisez Titre, Auteur, Sujet et Mots-clés. Pour un .cbz : lisez et générez un fichier standard ComicInfo.xml compatible Komga, Kavita, Panels et CDisplayEx.',
+                'For a PDF: edit or anonymize Title, Author, Subject, and Keywords. For a .cbz: read and generate a standard ComicInfo.xml compatible with Komga, Kavita, Panels, and CDisplayEx.'
+              )}
               accept=".pdf,.cbz,application/pdf,application/vnd.comicbook+zip"
               multiple={false}
-              primaryButtonLabel="Choisir un .PDF ou .CBZ"
+              primaryButtonLabel={t('Choisir un .PDF ou .CBZ', 'Choose a .PDF or .CBZ')}
               onFiles={handleLoadFile}
             />
           ) : (
@@ -457,7 +514,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
               <div className="rounded-xl border border-ui-border bg-ui-surface p-4 space-y-3 ui-card">
                 <div className="aspect-[3/4] rounded-lg bg-ui-surface-muted border border-ui-border overflow-hidden flex items-center justify-center">
                   {coverUrl ? (
-                    <img src={coverUrl} alt="Couverture" className="w-full h-full object-contain" />
+                    <img src={coverUrl} alt={t('Couverture', 'Cover')} className="w-full h-full object-contain" />
                   ) : (
                     <div className="text-ui-ink-muted flex flex-col items-center gap-2">
                       {fileMode === 'cbz' ? (
@@ -465,7 +522,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                       ) : (
                         <FileText className="w-8 h-8 opacity-40" />
                       )}
-                      <span className="text-[11px]">Sans aperçu</span>
+                      <span className="text-[11px]">{t('Sans aperçu', 'No preview')}</span>
                     </div>
                   )}
                 </div>
@@ -477,7 +534,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                     </span>
                     {fileMode === 'cbz' && (
                       <span className="text-[10px] text-ui-ink-muted font-medium">
-                        {hasExistingComicInfo ? 'XML existant' : 'Nouveau XML'}
+                        {hasExistingComicInfo ? t('XML existant', 'Existing XML') : t('Nouveau XML', 'New XML')}
                       </span>
                     )}
                   </div>
@@ -487,8 +544,8 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                   </div>
                   {fileMode === 'pdf' && (pdfDates.created || pdfDates.modified) && (
                     <div className="pt-1.5 border-t border-ui-border text-[11px] text-ui-ink-muted space-y-0.5">
-                      {pdfDates.created && <div>Créé le : {pdfDates.created}</div>}
-                      {pdfDates.modified && <div>Modifié le : {pdfDates.modified}</div>}
+                      {pdfDates.created && <div>{t('Créé le :', 'Created:')} {pdfDates.created}</div>}
+                      {pdfDates.modified && <div>{t('Modifié le :', 'Modified:')} {pdfDates.modified}</div>}
                     </div>
                   )}
                 </div>
@@ -499,58 +556,64 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                 <div className="rounded-xl border border-ui-border bg-ui-surface p-5 space-y-4 ui-card">
                   <div className="flex items-center gap-2">
                     <Tag className="w-4 h-4 text-ui-accent-text" />
-                    <h2 className="text-sm font-bold text-ui-ink">Propriétés du document PDF</h2>
+                    <h2 className="text-sm font-bold text-ui-ink">
+                      {t('Propriétés du document PDF', 'PDF document properties')}
+                    </h2>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <label className="space-y-1.5 sm:col-span-2">
-                      <span className="text-xs font-semibold text-ui-ink-muted">Titre</span>
+                      <span className="text-xs font-semibold text-ui-ink-muted">{t('Titre', 'Title')}</span>
                       <input
                         type="text"
                         value={pdfForm.title}
                         onChange={(e) => setPdfForm((p) => ({ ...p, title: e.target.value }))}
-                        placeholder="Titre du document…"
+                        placeholder={t('Titre du document…', 'Document title…')}
                         className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink"
                       />
                     </label>
 
                     <label className="space-y-1.5">
-                      <span className="text-xs font-semibold text-ui-ink-muted">Auteur</span>
+                      <span className="text-xs font-semibold text-ui-ink-muted">{t('Auteur', 'Author')}</span>
                       <input
                         type="text"
                         value={pdfForm.author}
                         onChange={(e) => setPdfForm((p) => ({ ...p, author: e.target.value }))}
-                        placeholder="Nom de l’auteur…"
+                        placeholder={t('Nom de l’auteur…', 'Author name…')}
                         className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink"
                       />
                     </label>
 
                     <label className="space-y-1.5">
-                      <span className="text-xs font-semibold text-ui-ink-muted">Sujet / Description</span>
+                      <span className="text-xs font-semibold text-ui-ink-muted">
+                        {t('Sujet / Description', 'Subject / Description')}
+                      </span>
                       <input
                         type="text"
                         value={pdfForm.subject}
                         onChange={(e) => setPdfForm((p) => ({ ...p, subject: e.target.value }))}
-                        placeholder="Thème ou résumé court…"
+                        placeholder={t('Thème ou résumé court…', 'Topic or short summary…')}
                         className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink"
                       />
                     </label>
 
                     <label className="space-y-1.5 sm:col-span-2">
                       <span className="text-xs font-semibold text-ui-ink-muted">
-                        Mots-clés (séparés par des virgules)
+                        {t('Mots-clés (séparés par des virgules)', 'Keywords (comma-separated)')}
                       </span>
                       <input
                         type="text"
                         value={pdfForm.keywords}
                         onChange={(e) => setPdfForm((p) => ({ ...p, keywords: e.target.value }))}
-                        placeholder="ex : facture, 2026, client"
+                        placeholder={t('ex : facture, 2026, client', 'e.g. invoice, 2026, client')}
                         className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink"
                       />
                     </label>
 
                     <label className="space-y-1.5">
-                      <span className="text-xs font-semibold text-ui-ink-muted">Logiciel créateur</span>
+                      <span className="text-xs font-semibold text-ui-ink-muted">
+                        {t('Logiciel créateur', 'Creator software')}
+                      </span>
                       <input
                         type="text"
                         value={pdfForm.creator}
@@ -561,12 +624,14 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                     </label>
 
                     <label className="space-y-1.5">
-                      <span className="text-xs font-semibold text-ui-ink-muted">Producteur PDF</span>
+                      <span className="text-xs font-semibold text-ui-ink-muted">
+                        {t('Producteur PDF', 'PDF producer')}
+                      </span>
                       <input
                         type="text"
                         value={pdfForm.producer}
                         onChange={(e) => setPdfForm((p) => ({ ...p, producer: e.target.value }))}
-                        placeholder="Optionnel"
+                        placeholder={t('Optionnel', 'Optional')}
                         className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink"
                       />
                     </label>
@@ -578,7 +643,9 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <BookOpen className="w-4 h-4 text-ui-accent-text" />
-                        <h2 className="text-sm font-bold text-ui-ink">Fiche ComicInfo.xml (Standard CBZ)</h2>
+                        <h2 className="text-sm font-bold text-ui-ink">
+                          {t('Fiche ComicInfo.xml (Standard CBZ)', 'ComicInfo.xml metadata (CBZ standard)')}
+                        </h2>
                       </div>
                       <button
                         type="button"
@@ -586,68 +653,74 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-[11px] font-semibold text-ui-ink cursor-pointer"
                       >
                         <Code2 className="w-3.5 h-3.5" />
-                        {showXmlPreview ? 'Masquer XML' : 'Voir le XML'}
+                        {showXmlPreview ? t('Masquer XML', 'Hide XML') : t('Voir le XML', 'View XML')}
                       </button>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-6 gap-3.5">
                       <label className="space-y-1 sm:col-span-3">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Série</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">{t('Série', 'Series')}</span>
                         <input
                           type="text"
                           value={comicForm.series}
                           onChange={(e) => setComicForm((p) => ({ ...p, series: e.target.value }))}
-                          placeholder="Nom de la série…"
+                          placeholder={t('Nom de la série…', 'Series name…')}
                           className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink"
                         />
                       </label>
 
                       <label className="space-y-1 sm:col-span-3">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Titre de l’album / tome</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">
+                          {t('Titre de l’album / tome', 'Issue / volume title')}
+                        </span>
                         <input
                           type="text"
                           value={comicForm.title}
                           onChange={(e) => setComicForm((p) => ({ ...p, title: e.target.value }))}
-                          placeholder="Titre de ce tome…"
+                          placeholder={t('Titre de ce tome…', 'Title of this volume…')}
                           className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink"
                         />
                       </label>
 
                       <label className="space-y-1 sm:col-span-2">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Numéro / Tome</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">
+                          {t('Numéro / Tome', 'Number / Issue')}
+                        </span>
                         <input
                           type="text"
                           value={comicForm.number}
                           onChange={(e) => setComicForm((p) => ({ ...p, number: e.target.value }))}
-                          placeholder="ex : 1"
+                          placeholder={t('ex : 1', 'e.g. 1')}
                           className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm font-mono-num text-ui-ink"
                         />
                       </label>
 
                       <label className="space-y-1 sm:col-span-2">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Total tomes</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">
+                          {t('Total tomes', 'Total issues')}
+                        </span>
                         <input
                           type="text"
                           value={comicForm.count}
                           onChange={(e) => setComicForm((p) => ({ ...p, count: e.target.value }))}
-                          placeholder="ex : 12"
+                          placeholder={t('ex : 12', 'e.g. 12')}
                           className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm font-mono-num text-ui-ink"
                         />
                       </label>
 
                       <label className="space-y-1 sm:col-span-2">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Année</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">{t('Année', 'Year')}</span>
                         <input
                           type="text"
                           value={comicForm.year}
                           onChange={(e) => setComicForm((p) => ({ ...p, year: e.target.value }))}
-                          placeholder="ex : 2025"
+                          placeholder={t('ex : 2025', 'e.g. 2025')}
                           className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm font-mono-num text-ui-ink"
                         />
                       </label>
 
                       <label className="space-y-1 sm:col-span-2">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Scénariste</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">{t('Scénariste', 'Writer')}</span>
                         <input
                           type="text"
                           value={comicForm.writer}
@@ -658,7 +731,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                       </label>
 
                       <label className="space-y-1 sm:col-span-2">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Dessinateur</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">{t('Dessinateur', 'Penciller')}</span>
                         <input
                           type="text"
                           value={comicForm.penciller}
@@ -669,7 +742,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                       </label>
 
                       <label className="space-y-1 sm:col-span-2">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Coloriste</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">{t('Coloriste', 'Colorist')}</span>
                         <input
                           type="text"
                           value={comicForm.colorist}
@@ -680,29 +753,31 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                       </label>
 
                       <label className="space-y-1 sm:col-span-3">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Éditeur</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">{t('Éditeur', 'Publisher')}</span>
                         <input
                           type="text"
                           value={comicForm.publisher}
                           onChange={(e) => setComicForm((p) => ({ ...p, publisher: e.target.value }))}
-                          placeholder="ex : Dargaud, Glénat, Image…"
+                          placeholder={t('ex : Dargaud, Glénat, Image…', 'e.g. Image, Marvel, Dargaud…')}
                           className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink"
                         />
                       </label>
 
                       <label className="space-y-1 sm:col-span-3">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Genres</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">{t('Genres', 'Genres')}</span>
                         <input
                           type="text"
                           value={comicForm.genre}
                           onChange={(e) => setComicForm((p) => ({ ...p, genre: e.target.value }))}
-                          placeholder="ex : Science-Fiction, Aventure"
+                          placeholder={t('ex : Science-Fiction, Aventure', 'e.g. Sci-Fi, Adventure')}
                           className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink"
                         />
                       </label>
 
                       <label className="space-y-1 sm:col-span-2">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Sens de lecture</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">
+                          {t('Sens de lecture', 'Reading direction')}
+                        </span>
                         <select
                           value={comicForm.manga}
                           onChange={(e) =>
@@ -713,47 +788,49 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
                           }
                           className="w-full px-2.5 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-xs text-ui-ink"
                         >
-                          <option value="No">BD / Comic (G → D)</option>
-                          <option value="YesAndRightToLeft">Manga (D → G)</option>
-                          <option value="Yes">Manga (standard)</option>
-                          <option value="Unknown">Non spécifié</option>
+                          <option value="No">{t('BD / Comic (G → D)', 'Comic (L → R)')}</option>
+                          <option value="YesAndRightToLeft">{t('Manga (D → G)', 'Manga (R → L)')}</option>
+                          <option value="Yes">{t('Manga (standard)', 'Manga (standard)')}</option>
+                          <option value="Unknown">{t('Non spécifié', 'Unspecified')}</option>
                         </select>
                       </label>
 
                       <label className="space-y-1 sm:col-span-2">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Langue (ISO)</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">
+                          {t('Langue (ISO)', 'Language (ISO)')}
+                        </span>
                         <input
                           type="text"
                           value={comicForm.languageISO}
                           onChange={(e) => setComicForm((p) => ({ ...p, languageISO: e.target.value }))}
-                          placeholder="fr"
+                          placeholder={t('fr', 'en')}
                           maxLength={10}
                           className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm font-mono-num text-ui-ink"
                         />
                       </label>
 
                       <label className="space-y-1 sm:col-span-2">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Public</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">{t('Public', 'Age rating')}</span>
                         <select
                           value={comicForm.ageRating}
                           onChange={(e) => setComicForm((p) => ({ ...p, ageRating: e.target.value }))}
                           className="w-full px-2.5 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-xs text-ui-ink"
                         >
-                          <option value="">Non spécifié</option>
-                          <option value="Everyone">Tout public (Everyone)</option>
-                          <option value="Everyone 10+">10 ans et +</option>
-                          <option value="Teen">Adolescent (Teen)</option>
-                          <option value="Mature 17+">Adulte (Mature 17+)</option>
+                          <option value="">{t('Non spécifié', 'Unspecified')}</option>
+                          <option value="Everyone">{t('Tout public (Everyone)', 'Everyone')}</option>
+                          <option value="Everyone 10+">{t('10 ans et +', 'Everyone 10+')}</option>
+                          <option value="Teen">{t('Adolescent (Teen)', 'Teen')}</option>
+                          <option value="Mature 17+">{t('Adulte (Mature 17+)', 'Mature 17+')}</option>
                         </select>
                       </label>
 
                       <label className="space-y-1 sm:col-span-6">
-                        <span className="text-xs font-semibold text-ui-ink-muted">Résumé</span>
+                        <span className="text-xs font-semibold text-ui-ink-muted">{t('Résumé', 'Summary')}</span>
                         <textarea
                           rows={3}
                           value={comicForm.summary}
                           onChange={(e) => setComicForm((p) => ({ ...p, summary: e.target.value }))}
-                          placeholder="Synopsis ou notes de l’album…"
+                          placeholder={t('Synopsis ou notes de l’album…', 'Synopsis or issue notes…')}
                           className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-sm text-ui-ink resize-y"
                         />
                       </label>
@@ -762,7 +839,9 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
                   {showXmlPreview && (
                     <div className="rounded-xl border border-ui-border bg-ui-surface p-4 ui-card">
-                      <div className="text-xs font-bold text-ui-ink mb-2">Aperçu ComicInfo.xml</div>
+                      <div className="text-xs font-bold text-ui-ink mb-2">
+                        {t('Aperçu ComicInfo.xml', 'ComicInfo.xml preview')}
+                      </div>
                       <pre className="p-3 rounded-lg bg-ui-surface-muted border border-ui-border text-[11px] font-mono-num text-ui-ink overflow-x-auto leading-relaxed">
                         {xmlPreview}
                       </pre>

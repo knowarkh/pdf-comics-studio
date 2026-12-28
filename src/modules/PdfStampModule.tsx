@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { NotifyFn } from '../types';
+import { useI18n } from '../i18n';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import { downloadBlob, formatBytes, isPdfFile, slugifyFilename } from '../utils/fileHelpers';
@@ -39,16 +40,17 @@ type NumberPosition =
 
 type ColorKey = 'ink' | 'muted' | 'red' | 'blue' | 'amber' | 'white';
 
-const COLOR_MAP: Record<ColorKey, { label: string; hex: string; rgb: [number, number, number] }> = {
-  ink: { label: 'Encre', hex: '#1e293b', rgb: [0.118, 0.161, 0.231] },
-  muted: { label: 'Gris', hex: '#64748b', rgb: [0.392, 0.455, 0.545] },
-  red: { label: 'Rouge', hex: '#dc2626', rgb: [0.863, 0.149, 0.149] },
-  blue: { label: 'Bleu', hex: '#1d4ed8', rgb: [0.114, 0.306, 0.847] },
-  amber: { label: 'Ambre', hex: '#b45309', rgb: [0.706, 0.325, 0.035] },
-  white: { label: 'Blanc', hex: '#ffffff', rgb: [1, 1, 1] },
+const COLOR_MAP: Record<ColorKey, { label: string; labelEn: string; hex: string; rgb: [number, number, number] }> = {
+  ink: { label: 'Encre', labelEn: 'Ink', hex: '#1e293b', rgb: [0.118, 0.161, 0.231] },
+  muted: { label: 'Gris', labelEn: 'Gray', hex: '#64748b', rgb: [0.392, 0.455, 0.545] },
+  red: { label: 'Rouge', labelEn: 'Red', hex: '#dc2626', rgb: [0.863, 0.149, 0.149] },
+  blue: { label: 'Bleu', labelEn: 'Blue', hex: '#1d4ed8', rgb: [0.114, 0.306, 0.847] },
+  amber: { label: 'Ambre', labelEn: 'Amber', hex: '#b45309', rgb: [0.706, 0.325, 0.035] },
+  white: { label: 'Blanc', labelEn: 'White', hex: '#ffffff', rgb: [1, 1, 1] },
 };
 
-const WATERMARK_PRESETS = ['BROUILLON', 'CONFIDENTIEL', 'SPÉCIMEN', 'NE PAS DIFFUSER'];
+const WATERMARK_PRESETS_FR = ['BROUILLON', 'CONFIDENTIEL', 'SPÉCIMEN', 'NE PAS DIFFUSER'];
+const WATERMARK_PRESETS_EN = ['DRAFT', 'CONFIDENTIAL', 'SPECIMEN', 'DO NOT DISTRIBUTE'];
 
 /**
  * Normalise une chaîne pour l'encodage WinAnsi des polices standard PDF (pdf-lib).
@@ -79,6 +81,7 @@ function formatFolio(format: NumberFormat, pageNum: number, totalDisplay: number
 }
 
 export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
+  const { t, locale } = useI18n();
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [previewPage, setPreviewPage] = useState(1);
@@ -99,7 +102,8 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
 
   // Options Filigrane
   const [enableWatermark, setEnableWatermark] = useState(true);
-  const [watermarkText, setWatermarkText] = useState('BROUILLON');
+  const [watermarkText, setWatermarkText] = useState(() => t('BROUILLON', 'DRAFT'));
+  const watermarkPresets = locale === 'en' ? WATERMARK_PRESETS_EN : WATERMARK_PRESETS_FR;
   const [watermarkLayout, setWatermarkLayout] = useState<'center' | 'tiled'>('center');
   const [watermarkAngle, setWatermarkAngle] = useState(-35);
   const [watermarkSize, setWatermarkSize] = useState(54);
@@ -166,7 +170,14 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
     } catch (err) {
       if (jobId === renderJobRef.current) {
         setStatus('error');
-        setStatusMsg(err instanceof Error ? err.message : "Impossible d'afficher l'aperçu de cette page.");
+        setStatusMsg(
+          err instanceof Error
+            ? err.message
+            : t(
+                "Impossible d'afficher l'aperçu de cette page.",
+                'Unable to display the preview for this page.'
+              )
+        );
       }
     } finally {
       if (jobId === renderJobRef.current) {
@@ -178,12 +189,12 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
   const handleLoadPdf = async (incoming: FileList | File[]) => {
     const file = Array.from(incoming).find(isPdfFile);
     if (!file) {
-      onNotify('error', 'Veuillez sélectionner un fichier PDF.');
+      onNotify('error', t('Veuillez sélectionner un fichier PDF.', 'Please select a PDF file.'));
       return;
     }
 
     setStatus('loading');
-    setStatusMsg(`Ouverture de ${file.name}…`);
+    setStatusMsg(t(`Ouverture de ${file.name}…`, `Opening ${file.name}…`));
     setProgress(undefined);
 
     try {
@@ -204,7 +215,11 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
       }
     } catch (err) {
       setStatus('error');
-      setStatusMsg(err instanceof Error ? err.message : "Impossible d'ouvrir ce fichier PDF.");
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : t("Impossible d'ouvrir ce fichier PDF.", 'Unable to open this PDF file.')
+      );
     }
   };
 
@@ -217,19 +232,25 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
   const handleExportPdf = async () => {
     if (!pdfFile) return;
     if (!enableNumbering && !enableWatermark) {
-      onNotify('info', 'Activez au moins la numérotation ou le filigrane avant de générer le PDF.');
+      onNotify(
+        'info',
+        t(
+          'Activez au moins la numérotation ou le filigrane avant de générer le PDF.',
+          'Enable at least page numbering or watermark before generating the PDF.'
+        )
+      );
       return;
     }
 
     const safeWatermark = toWinAnsiSafe(watermarkText.trim());
     if (enableWatermark && !safeWatermark && !enableNumbering) {
-      onNotify('error', 'Saisissez un texte de filigrane valide.');
+      onNotify('error', t('Saisissez un texte de filigrane valide.', 'Enter a valid watermark text.'));
       return;
     }
 
     setExporting(true);
     setStatus('loading');
-    setStatusMsg('Application des éléments sur le PDF…');
+    setStatusMsg(t('Application des éléments sur le PDF…', 'Applying elements to the PDF…'));
     setProgress(10);
 
     try {
@@ -339,18 +360,28 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
       const outBytes = await doc.save();
       const blob = pdfBytesToBlob(outBytes);
       const baseName = slugifyFilename(pdfFile.name.replace(/\.pdf$/i, ''), 'document');
-      downloadBlob(blob, `${baseName}-annote.pdf`);
+      downloadBlob(blob, `${baseName}-${t('annote', 'stamped')}.pdf`);
 
       setStatus('success');
       setProgress(undefined);
       setStatusMsg(
-        `PDF généré (${targetSet.size} page${targetSet.size > 1 ? 's' : ''} traitée${targetSet.size > 1 ? 's' : ''}, ${formatBytes(blob.size)}).`
+        t(
+          `PDF généré (${targetSet.size} page${targetSet.size > 1 ? 's' : ''} traitée${targetSet.size > 1 ? 's' : ''}, ${formatBytes(blob.size)}).`,
+          `PDF generated (${targetSet.size} page${targetSet.size > 1 ? 's' : ''} processed, ${formatBytes(blob.size)}).`
+        )
       );
-      onNotify('success', 'PDF numéroté / filigrané téléchargé.');
+      onNotify(
+        'success',
+        t('PDF numéroté / filigrané téléchargé.', 'Numbered / watermarked PDF downloaded.')
+      );
     } catch (err) {
       setStatus('error');
       setProgress(undefined);
-      setStatusMsg(err instanceof Error ? err.message : 'Erreur lors de la génération du PDF.');
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : t('Erreur lors de la génération du PDF.', 'Error while generating the PDF.')
+      );
     } finally {
       setExporting(false);
     }
@@ -385,9 +416,14 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
       {/* Barre supérieure */}
       <div className="px-6 py-4 border-b border-ui-border bg-ui-sidebar flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-extrabold text-ui-ink">Numérotation &amp; Filigrane PDF</h1>
+          <h1 className="text-lg font-extrabold text-ui-ink">
+            {t('Numérotation & Filigrane PDF', 'PDF Page Numbers & Watermark')}
+          </h1>
           <p className="text-xs text-ui-ink-muted">
-            Ajoutez des folios (centrés ou en miroir pour reliure) et un filigrane discret avec aperçu en direct.
+            {t(
+              'Ajoutez des folios (centrés ou en miroir pour reliure) et un filigrane discret avec aperçu en direct.',
+              'Add page numbers (centered or mirrored for binding) and a subtle watermark with live preview.'
+            )}
           </p>
         </div>
 
@@ -399,7 +435,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
-              Changer de PDF
+              {t('Changer de PDF', 'Change PDF')}
             </button>
 
             <button
@@ -409,7 +445,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold ui-btn-primary disabled:opacity-45 cursor-pointer"
             >
               {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-              Télécharger le PDF
+              {t('Télécharger le PDF', 'Download PDF')}
             </button>
           </div>
         )}
@@ -433,11 +469,17 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
 
           {!pdfFile ? (
             <DropZone
-              title="Déposez un fichier PDF à numéroter ou filigraner"
-              description="Prévisualisez la position des numéros de page (y compris en miroir gauche/droite pour impression reliée) et du filigrane avant export."
+              title={t(
+                'Déposez un fichier PDF à numéroter ou filigraner',
+                'Drop a PDF file to number or watermark'
+              )}
+              description={t(
+                'Prévisualisez la position des numéros de page (y compris en miroir gauche/droite pour impression reliée) et du filigrane avant export.',
+                'Preview the position of page numbers (including left/right mirrored for bound printing) and watermark before export.'
+              )}
               accept=".pdf,application/pdf"
               multiple={false}
-              primaryButtonLabel="Choisir un fichier PDF"
+              primaryButtonLabel={t('Choisir un fichier PDF', 'Choose a PDF file')}
               onFiles={handleLoadPdf}
             />
           ) : (
@@ -462,7 +504,9 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Hash className="w-4 h-4 text-ui-accent-text" />
-                      <h2 className="text-sm font-bold text-ui-ink">Numérotation (Folio)</h2>
+                      <h2 className="text-sm font-bold text-ui-ink">
+                        {t('Numérotation (Folio)', 'Page numbering (Folio)')}
+                      </h2>
                     </div>
                     <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-ui-ink-muted">
                       <input
@@ -471,7 +515,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                         onChange={(e) => setEnableNumbering(e.target.checked)}
                         className="accent-ui-accent w-4 h-4 cursor-pointer"
                       />
-                      Actif
+                      {t('Actif', 'Enabled')}
                     </label>
                   </div>
 
@@ -479,7 +523,9 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                     <div className="space-y-3 pt-1 border-t border-ui-border">
                       <div className="grid grid-cols-2 gap-2.5">
                         <label className="space-y-1">
-                          <span className="text-[11px] font-semibold text-ui-ink-muted">Format</span>
+                          <span className="text-[11px] font-semibold text-ui-ink-muted">
+                            {t('Format', 'Format')}
+                          </span>
                           <select
                             value={numberFormat}
                             onChange={(e) => setNumberFormat(e.target.value as NumberFormat)}
@@ -494,26 +540,30 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                         </label>
 
                         <label className="space-y-1">
-                          <span className="text-[11px] font-semibold text-ui-ink-muted">Position</span>
+                          <span className="text-[11px] font-semibold text-ui-ink-muted">
+                            {t('Position', 'Position')}
+                          </span>
                           <select
                             value={numberPosition}
                             onChange={(e) => setNumberPosition(e.target.value as NumberPosition)}
                             className="w-full px-2.5 py-1.5 rounded-lg border border-ui-border bg-ui-surface-muted text-xs text-ui-ink"
                           >
-                            <option value="bottom-mirror">Bas miroir (reliure)</option>
-                            <option value="bottom-center">Bas centre</option>
-                            <option value="bottom-right">Bas droite</option>
-                            <option value="bottom-left">Bas gauche</option>
-                            <option value="top-center">Haut centre</option>
-                            <option value="top-right">Haut droite</option>
-                            <option value="top-left">Haut gauche</option>
+                            <option value="bottom-mirror">{t('Bas miroir (reliure)', 'Bottom mirrored (binding)')}</option>
+                            <option value="bottom-center">{t('Bas centre', 'Bottom center')}</option>
+                            <option value="bottom-right">{t('Bas droite', 'Bottom right')}</option>
+                            <option value="bottom-left">{t('Bas gauche', 'Bottom left')}</option>
+                            <option value="top-center">{t('Haut centre', 'Top center')}</option>
+                            <option value="top-right">{t('Haut droite', 'Top right')}</option>
+                            <option value="top-left">{t('Haut gauche', 'Top left')}</option>
                           </select>
                         </label>
                       </div>
 
                       <div className="grid grid-cols-3 gap-2">
                         <label className="space-y-1">
-                          <span className="text-[11px] font-semibold text-ui-ink-muted">Début</span>
+                          <span className="text-[11px] font-semibold text-ui-ink-muted">
+                            {t('Début', 'Start')}
+                          </span>
                           <input
                             type="number"
                             min={0}
@@ -525,7 +575,9 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                         </label>
 
                         <label className="space-y-1">
-                          <span className="text-[11px] font-semibold text-ui-ink-muted">Taille (pt)</span>
+                          <span className="text-[11px] font-semibold text-ui-ink-muted">
+                            {t('Taille (pt)', 'Size (pt)')}
+                          </span>
                           <input
                             type="number"
                             min={7}
@@ -539,7 +591,9 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                         </label>
 
                         <label className="space-y-1">
-                          <span className="text-[11px] font-semibold text-ui-ink-muted">Marge (mm)</span>
+                          <span className="text-[11px] font-semibold text-ui-ink-muted">
+                            {t('Marge (mm)', 'Margin (mm)')}
+                          </span>
                           <input
                             type="number"
                             min={4}
@@ -561,7 +615,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                             onChange={(e) => setSkipCover(e.target.checked)}
                             className="accent-ui-accent w-3.5 h-3.5 cursor-pointer"
                           />
-                          Ignorer la couverture (p. 1)
+                          {t('Ignorer la couverture (p. 1)', 'Skip cover page (p. 1)')}
                         </label>
 
                         <div className="flex items-center gap-1">
@@ -569,7 +623,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                             <button
                               key={key}
                               type="button"
-                              title={COLOR_MAP[key].label}
+                              title={t(COLOR_MAP[key].label, COLOR_MAP[key].labelEn)}
                               onClick={() => setNumberColor(key)}
                               style={{ backgroundColor: COLOR_MAP[key].hex }}
                               className={`w-5 h-5 rounded-full border cursor-pointer transition-transform ${
@@ -590,7 +644,9 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Stamp className="w-4 h-4 text-ui-accent-text" />
-                      <h2 className="text-sm font-bold text-ui-ink">Filigrane texte</h2>
+                      <h2 className="text-sm font-bold text-ui-ink">
+                        {t('Filigrane texte', 'Text watermark')}
+                      </h2>
                     </div>
                     <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-ui-ink-muted">
                       <input
@@ -599,7 +655,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                         onChange={(e) => setEnableWatermark(e.target.checked)}
                         className="accent-ui-accent w-4 h-4 cursor-pointer"
                       />
-                      Actif
+                      {t('Actif', 'Enabled')}
                     </label>
                   </div>
 
@@ -609,13 +665,13 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                         type="text"
                         value={watermarkText}
                         onChange={(e) => setWatermarkText(e.target.value)}
-                        placeholder="Texte du filigrane…"
+                        placeholder={t('Texte du filigrane…', 'Watermark text…')}
                         maxLength={60}
                         className="w-full px-3 py-2 rounded-lg border border-ui-border bg-ui-surface-muted text-xs font-semibold text-ui-ink"
                       />
 
                       <div className="flex flex-wrap gap-1.5">
-                        {WATERMARK_PRESETS.map((preset) => (
+                        {watermarkPresets.map((preset) => (
                           <button
                             key={preset}
                             type="button"
@@ -641,7 +697,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                               : 'border-ui-border bg-ui-surface-muted text-ui-ink-muted'
                           }`}
                         >
-                          Centré unique
+                          {t('Centré unique', 'Single centered')}
                         </button>
                         <button
                           type="button"
@@ -652,14 +708,16 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                               : 'border-ui-border bg-ui-surface-muted text-ui-ink-muted'
                           }`}
                         >
-                          Mosaïque
+                          {t('Mosaïque', 'Tiled')}
                         </button>
                       </div>
 
                       <div className="space-y-2">
                         <label className="block space-y-1">
                           <div className="flex justify-between text-[11px]">
-                            <span className="text-ui-ink-muted font-semibold">Opacité</span>
+                            <span className="text-ui-ink-muted font-semibold">
+                              {t('Opacité', 'Opacity')}
+                            </span>
                             <span className="font-mono-num text-ui-ink font-semibold">
                               {Math.round(watermarkOpacity * 100)} %
                             </span>
@@ -677,7 +735,9 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                         <div className="grid grid-cols-2 gap-3">
                           <label className="block space-y-1">
                             <div className="flex justify-between text-[11px]">
-                              <span className="text-ui-ink-muted font-semibold">Taille</span>
+                              <span className="text-ui-ink-muted font-semibold">
+                                {t('Taille', 'Size')}
+                              </span>
                               <span className="font-mono-num text-ui-ink">{watermarkSize} pt</span>
                             </div>
                             <input
@@ -692,7 +752,9 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
 
                           <label className="block space-y-1">
                             <div className="flex justify-between text-[11px]">
-                              <span className="text-ui-ink-muted font-semibold">Angle</span>
+                              <span className="text-ui-ink-muted font-semibold">
+                                {t('Angle', 'Angle')}
+                              </span>
                               <span className="font-mono-num text-ui-ink">{watermarkAngle}°</span>
                             </div>
                             <input
@@ -708,13 +770,15 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                       </div>
 
                       <div className="flex items-center justify-between pt-0.5">
-                        <span className="text-[11px] font-semibold text-ui-ink-muted">Couleur</span>
+                        <span className="text-[11px] font-semibold text-ui-ink-muted">
+                          {t('Couleur', 'Color')}
+                        </span>
                         <div className="flex items-center gap-1.5">
                           {(['red', 'muted', 'blue', 'amber', 'ink'] as ColorKey[]).map((key) => (
                             <button
                               key={key}
                               type="button"
-                              title={COLOR_MAP[key].label}
+                              title={t(COLOR_MAP[key].label, COLOR_MAP[key].labelEn)}
                               onClick={() => setWatermarkColor(key)}
                               style={{ backgroundColor: COLOR_MAP[key].hex }}
                               className={`w-5 h-5 rounded-full border cursor-pointer transition-transform ${
@@ -733,7 +797,9 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                 {/* Plage de pages */}
                 <div className="rounded-xl border border-ui-border bg-ui-surface p-3.5 space-y-1.5 ui-card">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-ui-ink-muted">Plage d’application</span>
+                    <span className="font-semibold text-ui-ink-muted">
+                      {t('Plage d’application', 'Page range')}
+                    </span>
                     <span className="font-mono-num text-ui-ink-muted">
                       {selectedPages.size} / {pageCount} p.
                     </span>
@@ -742,7 +808,10 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                     type="text"
                     value={pageRangeInput}
                     onChange={(e) => setPageRangeInput(e.target.value)}
-                    placeholder={`Toutes les pages (ex : 2-${Math.max(2, pageCount)})`}
+                    placeholder={t(
+                      `Toutes les pages (ex : 2-${Math.max(2, pageCount)})`,
+                      `All pages (e.g. 2-${Math.max(2, pageCount)})`
+                    )}
                     className="w-full px-2.5 py-1.5 rounded-lg border border-ui-border bg-ui-surface-muted text-xs text-ui-ink"
                   />
                 </div>
@@ -752,13 +821,13 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
               <div className="rounded-xl border border-ui-border bg-ui-surface p-4 space-y-3 ui-card">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-bold text-ui-ink">
-                    Aperçu en direct{' '}
+                    {t('Aperçu en direct', 'Live preview')}{' '}
                     <span className="text-ui-ink-muted font-normal">
                       — Page {previewPage} / {pageCount}
                       {numberPosition === 'bottom-mirror' && enableNumbering
                         ? previewPage % 2 === 1
-                          ? ' (recto · droite)'
-                          : ' (verso · gauche)'
+                          ? t(' (recto · droite)', ' (odd · right)')
+                          : t(' (verso · gauche)', ' (even · left)')
                         : ''}
                     </span>
                   </div>
@@ -768,7 +837,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                       type="button"
                       disabled={previewPage <= 1}
                       onClick={() => handleChangePreviewPage(previewPage - 1)}
-                      aria-label="Page précédente"
+                      aria-label={t('Page précédente', 'Previous page')}
                       className="p-1.5 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover disabled:opacity-35 text-ui-ink cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -780,7 +849,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                       type="button"
                       disabled={previewPage >= pageCount}
                       onClick={() => handleChangePreviewPage(previewPage + 1)}
-                      aria-label="Page suivante"
+                      aria-label={t('Page suivante', 'Next page')}
                       className="p-1.5 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover disabled:opacity-35 text-ui-ink cursor-pointer"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -799,7 +868,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                     >
                       <img
                         src={previewImg.url}
-                        alt={`Aperçu page ${previewPage}`}
+                        alt={t(`Aperçu page ${previewPage}`, `Page ${previewPage} preview`)}
                         className="w-full h-full object-contain block"
                       />
 
@@ -901,14 +970,14 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
 
                       {!previewInRange && (
                         <div className="absolute top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-md bg-black/75 text-white text-[11px] font-semibold">
-                          Page hors plage sélectionnée
+                          {t('Page hors plage sélectionnée', 'Page outside selected range')}
                         </div>
                       )}
                     </div>
                   ) : (
                     <div className="flex items-center gap-2 text-xs text-ui-ink-muted">
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Génération de l’aperçu…
+                      {t('Génération de l’aperçu…', 'Generating preview…')}
                     </div>
                   )}
                 </div>

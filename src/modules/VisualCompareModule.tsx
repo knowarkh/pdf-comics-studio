@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { NotifyFn } from '../types';
+import { useI18n } from '../i18n';
 import { formatBytes, isImageFile, isPdfFile, loadImageDimensions } from '../utils/fileHelpers';
 import { closePdfDocument, loadPdfDocument, renderPdfPageToBlob } from '../utils/pdfWorker';
 
@@ -36,16 +37,17 @@ interface RenderedSlot {
   isTempBlob: boolean;
 }
 
-function loadImageElement(src: string): Promise<HTMLImageElement> {
+function loadImageElement(src: string, errorMessage = 'Failed to decode image.'): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Impossible de décoder l'image."));
+    img.onerror = () => reject(new Error(errorMessage));
     img.src = src;
   });
 }
 
 export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
+  const { t } = useI18n();
   const [slotA, setSlotA] = useState<SlotMeta | null>(null);
   const [slotB, setSlotB] = useState<SlotMeta | null>(null);
 
@@ -92,7 +94,13 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
   const loadSlotFile = async (side: 'A' | 'B', files: FileList | File[]) => {
     const file = Array.from(files).find((f) => isPdfFile(f) || isImageFile(f));
     if (!file) {
-      onNotify('error', 'Déposez un fichier PDF ou une image (PNG, JPG, WebP…).');
+      onNotify(
+        'error',
+        t(
+          'Déposez un fichier PDF ou une image (PNG, JPG, WebP…).',
+          'Drop a PDF file or an image (PNG, JPG, WebP…).'
+        )
+      );
       return;
     }
 
@@ -118,7 +126,10 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
         const dims = await loadImageDimensions(url);
         if (!dims) {
           URL.revokeObjectURL(url);
-          onNotify('error', "Impossible de décoder cette image.");
+          onNotify(
+            'error',
+            t('Impossible de décoder cette image.', 'Unable to decode this image.')
+          );
           return;
         }
         if (proxyRef.current) {
@@ -134,7 +145,12 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
         setOffsetB(0);
       }
     } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : "Erreur d'ouverture du fichier.");
+      onNotify(
+        'error',
+        err instanceof Error
+          ? err.message
+          : t("Erreur d'ouverture du fichier.", 'Error opening the file.')
+      );
     }
   };
 
@@ -243,7 +259,10 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
         }
       } catch (err) {
         if (jobId === renderJobRef.current) {
-          onNotify('error', err instanceof Error ? err.message : 'Erreur de rendu.');
+          onNotify(
+            'error',
+            err instanceof Error ? err.message : t('Erreur de rendu.', 'Rendering error.')
+          );
         }
       } finally {
         if (jobId === renderJobRef.current) {
@@ -253,7 +272,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
     };
 
     void run();
-  }, [slotA, slotB, pageIndex, offsetB, onNotify]);
+  }, [slotA, slotB, pageIndex, offsetB, onNotify, t]);
 
   const diffResult = renderA && renderB ? rawDiffResult : null;
 
@@ -406,12 +425,16 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
         </span>
         <div className="min-w-0">
           <div className="text-xs font-bold text-ui-ink truncate">
-            {slot ? slot.file.name : side === 'A' ? 'Version A (Avant)' : 'Version B (Après)'}
+            {slot
+              ? slot.file.name
+              : side === 'A'
+                ? t('Version A (Avant)', 'Version A (Before)')
+                : t('Version B (Après)', 'Version B (After)')}
           </div>
           <div className="text-[11px] text-ui-ink-muted font-mono-num">
             {slot
-              ? `${slot.kind === 'pdf' ? `${slot.pageCount} p.` : 'Image'} · ${formatBytes(slot.file.size)}`
-              : 'Glissez un PDF ou une image'}
+              ? `${slot.kind === 'pdf' ? `${slot.pageCount} p.` : t('Image', 'Image')} · ${formatBytes(slot.file.size)}`
+              : t('Glissez un PDF ou une image', 'Drop a PDF or an image')}
           </div>
         </div>
       </div>
@@ -423,13 +446,13 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer"
         >
           <Upload className="w-3.5 h-3.5" />
-          {slot ? 'Changer' : 'Choisir'}
+          {slot ? t('Changer', 'Change') : t('Choisir', 'Choose')}
         </button>
         {slot && (
           <button
             type="button"
             onClick={() => void clearSlot(side)}
-            aria-label={`Retirer le fichier ${side}`}
+            aria-label={t(`Retirer le fichier ${side}`, `Remove file ${side}`)}
             className="p-1.5 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-rose-500/15 hover:text-rose-500 text-ui-ink-muted cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -444,9 +467,14 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
       {/* Barre supérieure */}
       <div className="px-6 py-4 border-b border-ui-border bg-ui-sidebar flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-extrabold text-ui-ink">Comparateur visuel Avant / Après</h1>
+          <h1 className="text-lg font-extrabold text-ui-ink">
+            {t('Comparateur visuel Avant / Après', 'Visual Before / After Comparator')}
+          </h1>
           <p className="text-xs text-ui-ink-muted">
-            Comparez deux versions d’un PDF (page par page) ou deux planches avec rideau interactif, fondu ou détection des différences.
+            {t(
+              'Comparez deux versions d’un PDF (page par page) ou deux planches avec rideau interactif, fondu ou détection des différences.',
+              'Compare two versions of a PDF (page by page) or two pages with an interactive curtain, fade overlay, or pixel diff detection.'
+            )}
           </p>
         </div>
 
@@ -458,7 +486,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer"
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
-            Inverser A ↔ B
+            {t('Inverser A ↔ B', 'Swap A ↔ B')}
           </button>
         )}
 
@@ -500,10 +528,10 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
               <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-ui-surface-muted border border-ui-border">
                 {(
                   [
-                    { id: 'curtain', label: 'Rideau', icon: SlidersHorizontal },
-                    { id: 'side-by-side', label: 'Côte à côte', icon: Columns2 },
-                    { id: 'overlay', label: 'Fondu', icon: Layers },
-                    { id: 'diff', label: 'Différences', icon: Diff },
+                    { id: 'curtain', label: t('Rideau', 'Curtain'), icon: SlidersHorizontal },
+                    { id: 'side-by-side', label: t('Côte à côte', 'Side by side'), icon: Columns2 },
+                    { id: 'overlay', label: t('Fondu', 'Overlay'), icon: Layers },
+                    { id: 'diff', label: t('Différences', 'Differences'), icon: Diff },
                   ] as const
                 ).map((item) => {
                   const Icon = item.icon;
@@ -534,7 +562,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
                       type="button"
                       disabled={pageIndex <= 1}
                       onClick={() => setPageIndex((p) => Math.max(1, p - 1))}
-                      aria-label="Page précédente"
+                      aria-label={t('Page précédente', 'Previous page')}
                       className="p-1.5 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover disabled:opacity-35 text-ui-ink cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -546,7 +574,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
                       type="button"
                       disabled={pageIndex >= maxPages}
                       onClick={() => setPageIndex((p) => Math.min(maxPages, p + 1))}
-                      aria-label="Page suivante"
+                      aria-label={t('Page suivante', 'Next page')}
                       className="p-1.5 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover disabled:opacity-35 text-ui-ink cursor-pointer"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -555,7 +583,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
 
                   {slotB?.kind === 'pdf' && slotB.pageCount > 1 && (
                     <label className="inline-flex items-center gap-1.5 text-[11px] text-ui-ink-muted">
-                      Décalage B
+                      {t('Décalage B', 'Offset B')}
                       <select
                         value={offsetB}
                         onChange={(e) => setOffsetB(Number(e.target.value))}
@@ -576,7 +604,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
               <div className="flex items-center gap-3">
                 {mode === 'overlay' && (
                   <label className="inline-flex items-center gap-2 text-xs text-ui-ink-muted">
-                    <span>Opacité B</span>
+                    <span>{t('Opacité B', 'Opacity B')}</span>
                     <input
                       type="range"
                       min={0}
@@ -593,7 +621,10 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
 
                 {mode === 'diff' && diffResult && !computingDiff && (
                   <span className="px-2.5 py-1 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-300 text-xs font-mono-num font-bold">
-                    {diffResult.percent.toFixed(2)} % modifiés
+                    {t(
+                      `${diffResult.percent.toFixed(2)} % modifiés`,
+                      `${diffResult.percent.toFixed(2)}% changed`
+                    )}
                   </span>
                 )}
 
@@ -624,10 +655,16 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
                 <SlidersHorizontal className="w-6 h-6" />
               </div>
               <h2 className="text-base font-bold text-ui-ink">
-                Chargez une version A et une version B pour lancer la comparaison
+                {t(
+                  'Chargez une version A et une version B pour lancer la comparaison',
+                  'Load a Version A and a Version B to start comparing'
+                )}
               </h2>
               <p className="text-sm text-ui-ink-muted max-w-md">
-                Idéal pour comparer deux versions d’un contrat PDF, un crayonné face à une planche encrée ou un export avant/après compression.
+                {t(
+                  'Idéal pour comparer deux versions d’un contrat PDF, un crayonné face à une planche encrée ou un export avant/après compression.',
+                  'Ideal for comparing two versions of a PDF contract, a pencil sketch vs. an inked page, or a before/after compression export.'
+                )}
               </p>
             </div>
           ) : (
@@ -636,7 +673,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
                 <div className="absolute inset-0 z-20 bg-ui-surface/70 backdrop-blur-[1px] flex items-center justify-center">
                   <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-ui-surface border border-ui-border text-xs font-semibold text-ui-ink shadow-lg">
                     <Loader2 className="w-4 h-4 animate-spin text-ui-accent-text" />
-                    Rendu de la page…
+                    {t('Rendu de la page…', 'Rendering page…')}
                   </div>
                 </div>
               )}
@@ -646,7 +683,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
                   ref={stageRef}
                   tabIndex={0}
                   role="slider"
-                  aria-label="Position du rideau Avant / Après"
+                  aria-label={t('Position du rideau Avant / Après', 'Before / After curtain position')}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(splitPct)}
@@ -700,10 +737,10 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
 
                   {/* Badges */}
                   <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/75 text-white text-[11px] font-bold pointer-events-none">
-                    A · Avant
+                    {t('A · Avant', 'A · Before')}
                   </span>
                   <span className="absolute top-3 right-3 px-2 py-0.5 rounded bg-ui-accent text-ui-accent-fg text-[11px] font-bold pointer-events-none">
-                    B · Après
+                    {t('B · Après', 'B · After')}
                   </span>
 
                   {/* Ligne & poignée centrale */}
@@ -727,7 +764,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
                 >
                   <div className="space-y-1.5">
                     <div className="text-xs font-bold text-ui-ink flex items-center justify-between">
-                      <span>A · Avant</span>
+                      <span>{t('A · Avant', 'A · Before')}</span>
                       <span className="text-[11px] font-mono-num text-ui-ink-muted">
                         {renderA.width} × {renderA.height}
                       </span>
@@ -739,7 +776,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
 
                   <div className="space-y-1.5">
                     <div className="text-xs font-bold text-ui-accent-text flex items-center justify-between">
-                      <span>B · Après</span>
+                      <span>{t('B · Après', 'B · After')}</span>
                       <span className="text-[11px] font-mono-num text-ui-ink-muted">
                         {renderB.width} × {renderB.height}
                       </span>
@@ -767,7 +804,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
                   />
                   <img
                     src={renderB.url}
-                    alt="Version B superposée"
+                    alt={t('Version B superposée', 'Overlaid Version B')}
                     style={{ opacity: overlayOpacity }}
                     className="absolute inset-0 w-full h-full object-contain block"
                   />
@@ -779,7 +816,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
                   {computingDiff ? (
                     <div className="inline-flex items-center gap-2 text-xs text-ui-ink-muted py-16">
                       <Loader2 className="w-4 h-4 animate-spin text-ui-accent-text" />
-                      Analyse des différences pixel par pixel…
+                      {t('Analyse des différences pixel par pixel…', 'Analyzing pixel-by-pixel differences…')}
                     </div>
                   ) : diffResult ? (
                     <>
@@ -792,12 +829,15 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
                       >
                         <img
                           src={diffResult.url}
-                          alt="Carte des différences A vs B"
+                          alt={t('Carte des différences A vs B', 'Difference map A vs B')}
                           className="w-full h-auto block"
                         />
                       </div>
                       <p className="text-[11px] text-ui-ink-muted text-center">
-                        Les zones surlignées en rouge-magenta indiquent les pixels modifiés entre la version A et la version B.
+                        {t(
+                          'Les zones surlignées en rouge-magenta indiquent les pixels modifiés entre la version A et la version B.',
+                          'Areas highlighted in red-magenta indicate pixels that changed between Version A and Version B.'
+                        )}
                       </p>
                     </>
                   ) : null}
