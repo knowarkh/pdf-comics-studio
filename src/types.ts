@@ -1,4 +1,5 @@
 export type ToolId =
+  | 'home'
   | 'comic-studio'
   | 'merge-pdf'
   | 'organize-pdf'

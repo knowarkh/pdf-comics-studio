@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   FileImage,
   Files,
+  Home,
   Image as ImageIcon,
   Info,
   Loader2,
@@ -13,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Scissors,
+  Search,
   SlidersHorizontal,
   Stamp,
   Tag,
@@ -24,8 +26,10 @@ import { createUid, revokeComicPages } from './utils/fileHelpers';
 import { AboutModal } from './components/AboutModal';
 import { AppearancePicker } from './components/AppearancePicker';
 import { BrandLogo } from './components/BrandLogo';
+import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
+import { HomeHubModule } from './modules/HomeHubModule';
 import { APP_VERSION } from './data/changelog';
 
 const MergePdfModule = lazy(() =>
@@ -76,77 +80,111 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-const NAV_ITEMS: NavItem[] = [
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
   {
-    id: 'merge-pdf',
-    label: 'Fusionner des PDF',
-    subtitle: 'Assembler plusieurs PDF',
-    icon: Files,
+    title: 'PDF',
+    items: [
+      {
+        id: 'merge-pdf',
+        label: 'Fusionner des PDF',
+        subtitle: 'Assembler plusieurs PDF',
+        icon: Files,
+      },
+      {
+        id: 'organize-pdf',
+        label: 'Organiser / Découper PDF',
+        subtitle: 'Pivoter, supprimer, extraire',
+        icon: Scissors,
+      },
+      {
+        id: 'pdf-stamp',
+        label: 'Numérotation & Filigrane',
+        subtitle: 'Folios reliure & tampon PDF',
+        icon: Stamp,
+      },
+      {
+        id: 'metadata-editor',
+        label: 'Métadonnées PDF & CBZ',
+        subtitle: 'Propriétés & ComicInfo.xml',
+        icon: Tag,
+      },
+    ],
   },
   {
-    id: 'organize-pdf',
-    label: 'Organiser / Découper PDF',
-    subtitle: 'Pivoter, supprimer, extraire',
-    icon: Scissors,
+    title: 'Images & Contrôle',
+    items: [
+      {
+        id: 'images-to-pdf',
+        label: 'Images → PDF',
+        subtitle: 'A4, A5, Comic US ou adapté',
+        icon: ImageIcon,
+      },
+      {
+        id: 'pdf-to-images',
+        label: 'PDF → Images / CBZ',
+        subtitle: 'PNG, JPG, WebP, ZIP ou BD',
+        icon: FileImage,
+      },
+      {
+        id: 'image-optimizer',
+        label: 'Optimiseur d’images',
+        subtitle: 'Convertir & alléger par lot',
+        icon: Zap,
+      },
+      {
+        id: 'visual-compare',
+        label: 'Comparateur Avant / Après',
+        subtitle: 'Rideau, fondu & différences',
+        icon: SlidersHorizontal,
+      },
+    ],
   },
   {
-    id: 'pdf-stamp',
-    label: 'Numérotation & Filigrane',
-    subtitle: 'Folios reliure & tampon PDF',
-    icon: Stamp,
-  },
-  {
-    id: 'images-to-pdf',
-    label: 'Images → PDF',
-    subtitle: 'A4, A5, Comic US ou adapté',
-    icon: ImageIcon,
-  },
-  {
-    id: 'pdf-to-images',
-    label: 'PDF → Images / CBZ',
-    subtitle: 'PNG, JPG, WebP, ZIP ou BD',
-    icon: FileImage,
-  },
-  {
-    id: 'image-optimizer',
-    label: 'Optimiseur d’images',
-    subtitle: 'Convertir & alléger par lot',
-    icon: Zap,
-  },
-  {
-    id: 'metadata-editor',
-    label: 'Métadonnées PDF & CBZ',
-    subtitle: 'Propriétés & ComicInfo.xml',
-    icon: Tag,
-  },
-  {
-    id: 'visual-compare',
-    label: 'Comparateur Avant / Après',
-    subtitle: 'Rideau, fondu & différences',
-    icon: SlidersHorizontal,
-  },
-  {
-    id: 'comic-studio',
-    label: 'Studio BD & Comics',
-    subtitle: 'Organiser, Flipbook 3D, Livret A5',
-    icon: BookOpen,
+    title: 'BD & Comics',
+    items: [
+      {
+        id: 'comic-studio',
+        label: 'Studio BD & Comics',
+        subtitle: 'Organiser, Flipbook 3D, Livret A5',
+        icon: BookOpen,
+      },
+    ],
   },
 ];
 
 export default function App() {
-  const [activeTool, setActiveTool] = useState<ToolId>('merge-pdf');
-  const [mountedTools, setMountedTools] = useState<Set<ToolId>>(() => new Set<ToolId>(['merge-pdf']));
+  const [activeTool, setActiveTool] = useState<ToolId>('home');
+  const [mountedTools, setMountedTools] = useState<Set<ToolId>>(() => new Set<ToolId>());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const selectTool = useCallback((tool: ToolId) => {
-    setMountedTools((prev) => {
-      if (prev.has(tool)) return prev;
-      const next = new Set(prev);
-      next.add(tool);
-      return next;
-    });
+    if (tool !== 'home') {
+      setMountedTools((prev) => {
+        if (prev.has(tool)) return prev;
+        const next = new Set(prev);
+        next.add(tool);
+        return next;
+      });
+    }
     setActiveTool(tool);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -324,17 +362,24 @@ export default function App() {
         }`}
       >
         {!collapsed && (
-          <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              selectTool('home');
+              setMobileMenuOpen(false);
+            }}
+            className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
+          >
             <BrandLogo size="md" />
             <div className="min-w-0 leading-none">
-              <div className="font-display font-extrabold text-[15px] tracking-tight text-ui-ink truncate">
+              <div className="font-display font-extrabold text-[15px] tracking-tight text-ui-ink group-hover:text-ui-accent-text transition-colors truncate">
                 PDF &amp; Comics
               </div>
               <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-ui-accent-text mt-1">
                 Studio
               </div>
             </div>
-          </div>
+          </button>
         )}
 
         {isMobileDrawer ? (
@@ -363,61 +408,142 @@ export default function App() {
         )}
       </div>
 
-      {/* Navigation des modules */}
+      {/* Raccourci Palette rapide ⌘K */}
+      <div className={collapsed ? 'px-2 pt-2' : 'px-2.5 pt-2.5'}>
+        <button
+          type="button"
+          onClick={() => {
+            setPaletteOpen(true);
+            setMobileMenuOpen(false);
+          }}
+          title="Recherche rapide (⌘K / Ctrl+K)"
+          aria-label="Ouvrir la palette rapide"
+          className={`w-full rounded-xl border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink-muted hover:text-ui-ink transition-colors flex items-center cursor-pointer ${
+            collapsed ? 'justify-center min-h-[38px]' : 'justify-between px-3 py-2 text-xs'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Search className="w-3.5 h-3.5 shrink-0" />
+            {!collapsed && <span className="truncate font-medium">Rechercher…</span>}
+          </span>
+          {!collapsed && (
+            <kbd className="px-1.5 py-0.5 rounded border border-ui-border-strong bg-ui-surface font-mono-num text-[10px] font-bold text-ui-ink-muted shrink-0">
+              ⌘K
+            </kbd>
+          )}
+        </button>
+      </div>
+
+      {/* Navigation des modules groupés par catégorie */}
       <nav
         aria-label="Outils PDF & Comics Studio"
-        className={`flex-1 overflow-y-auto space-y-0.5 ${collapsed ? 'p-2' : 'p-2.5'}`}
+        className={`flex-1 overflow-y-auto ${collapsed ? 'p-2 space-y-1.5' : 'p-2.5 space-y-3'}`}
       >
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activeTool === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              title={collapsed ? `${item.label} — ${item.subtitle}` : undefined}
-              onClick={() => {
-                selectTool(item.id);
-                setMobileMenuOpen(false);
-              }}
-              className={`w-full rounded-xl flex transition-colors cursor-pointer ${
-                collapsed
-                  ? 'justify-center items-center py-2.5 px-2 relative'
-                  : 'text-left px-3 py-2 items-start gap-2.5'
-              } ${
-                active
-                  ? 'bg-ui-accent-soft text-ui-accent-text'
-                  : 'text-ui-ink hover:bg-ui-surface-hover'
-              }`}
-            >
-              <Icon
-                className={`w-4 h-4 shrink-0 ${collapsed ? '' : 'mt-0.5'} ${
-                  active ? 'text-ui-accent-text' : 'text-ui-ink-muted'
-                }`}
-              />
-              {!collapsed && (
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold leading-snug truncate">{item.label}</span>
-                    {item.id === 'comic-studio' && comicPages.length > 0 && (
-                      <span className="text-[11px] font-mono-num font-semibold opacity-80 shrink-0">
-                        {comicPages.length}p
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs text-ui-ink-muted truncate mt-0.5">
-                    {item.subtitle}
-                  </div>
-                </div>
-              )}
-              {collapsed && item.id === 'comic-studio' && comicPages.length > 0 && (
-                <span className="absolute top-1 right-1 text-[9px] font-mono-num font-bold text-ui-accent-text">
-                  {comicPages.length}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          title={collapsed ? 'Accueil — Tous les outils' : undefined}
+          onClick={() => {
+            selectTool('home');
+            setMobileMenuOpen(false);
+          }}
+          className={`relative w-full rounded-xl flex transition-colors cursor-pointer ${
+            collapsed
+              ? 'justify-center items-center py-2.5 px-2'
+              : 'text-left px-3 py-2 items-center gap-2.5'
+          } ${
+            activeTool === 'home'
+              ? 'bg-ui-accent-soft text-ui-accent-text'
+              : 'text-ui-ink hover:bg-ui-surface-hover'
+          }`}
+        >
+          {activeTool === 'home' && !collapsed && (
+            <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-ui-accent" />
+          )}
+          <Home
+            className={`w-4 h-4 shrink-0 ${
+              activeTool === 'home' ? 'text-ui-accent-text' : 'text-ui-ink-muted'
+            }`}
+          />
+          {!collapsed && <span className="text-sm font-bold truncate">Accueil</span>}
+        </button>
+
+        {NAV_GROUPS.map((group) => (
+          <div key={group.title} className="space-y-0.5">
+            {collapsed ? (
+              <div className="my-1.5 mx-1 border-t border-ui-border" />
+            ) : (
+              <div className="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ui-ink-muted">
+                {group.title}
+              </div>
+            )}
+
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = activeTool === item.id;
+              const isMounted = mountedTools.has(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={collapsed ? `${item.label} — ${item.subtitle}` : undefined}
+                  onClick={() => {
+                    selectTool(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`relative w-full rounded-xl flex transition-colors cursor-pointer ${
+                    collapsed
+                      ? 'justify-center items-center py-2.5 px-2'
+                      : 'text-left px-3 py-2 items-start gap-2.5'
+                  } ${
+                    active
+                      ? 'bg-ui-accent-soft text-ui-accent-text'
+                      : 'text-ui-ink hover:bg-ui-surface-hover'
+                  }`}
+                >
+                  {active && !collapsed && (
+                    <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-ui-accent" />
+                  )}
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${collapsed ? '' : 'mt-0.5'} ${
+                      active ? 'text-ui-accent-text' : 'text-ui-ink-muted'
+                    }`}
+                  />
+                  {!collapsed && (
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold leading-snug truncate">{item.label}</span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {item.id === 'comic-studio' && comicPages.length > 0 && (
+                            <span className="text-[11px] font-mono-num font-semibold opacity-80">
+                              {comicPages.length}p
+                            </span>
+                          )}
+                          {isMounted && !active && (
+                            <span
+                              title="Module déjà ouvert en mémoire"
+                              className="w-1.5 h-1.5 rounded-full bg-emerald-500"
+                            />
+                          )}
+                        </span>
+                      </div>
+                      <div className="text-xs text-ui-ink-muted truncate mt-0.5">
+                        {item.subtitle}
+                      </div>
+                    </div>
+                  )}
+                  {collapsed && item.id === 'comic-studio' && comicPages.length > 0 && (
+                    <span className="absolute top-1 right-1 text-[9px] font-mono-num font-bold text-ui-accent-text">
+                      {comicPages.length}
+                    </span>
+                  )}
+                  {collapsed && isMounted && !active && item.id !== 'comic-studio' && (
+                    <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* Bas de barre latérale : Sélecteur Apparence moderne + À propos / Versions + Badge 100 % local */}
@@ -525,8 +651,22 @@ export default function App() {
         </div>
       )}
 
-      {/* Espace de travail principal : chaque module est chargé à la demande puis reste monté pour conserver son état */}
+      {/* Espace de travail principal : accueil + modules chargés à la demande puis conservés en mémoire */}
       <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        {activeTool === 'home' && (
+          <div className="no-print flex flex-col flex-1 min-h-0 h-full">
+            <HomeHubModule
+              mountedTools={mountedTools}
+              comicPageCount={comicPages.length}
+              onSelectTool={selectTool}
+              onSendPdfToOrganize={handleSendMergedToOrganize}
+              onSendImagesToPdf={handleSendOptimizedToImagesPdf}
+              onSendPagesToStudio={handleSendPagesToStudio}
+              onNotify={notify}
+            />
+          </div>
+        )}
+
         {mountedTools.has('merge-pdf') && (
           <div
             className={`no-print ${
@@ -671,6 +811,20 @@ export default function App() {
 
       {/* Fenêtre À propos / Versions / Contact */}
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+
+      {/* Palette de commandes rapide ⌘K / Ctrl+K */}
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        activeTool={activeTool}
+        theme={theme}
+        uiStyle={uiStyle}
+        onSelectTool={selectTool}
+        onThemeChange={setTheme}
+        onStyleChange={setUiStyle}
+        onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
+        onOpenAbout={() => setAboutOpen(true)}
+      />
 
       {/* Notification de mise à jour PWA (mode prompt, report 24 h) */}
       <PwaUpdateBanner />

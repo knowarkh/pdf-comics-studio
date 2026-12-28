@@ -45,6 +45,7 @@ const CHANGE_BADGE: Record<ChangelogChangeType, { label: string; className: stri
 };
 
 const SHORTCUTS = [
+  { keys: '⌘K / Ctrl+K', desc: 'Ouvrir la palette rapide (outils, thèmes, actions)' },
   { keys: '← / →', desc: 'Tourner les pages dans le Flipbook 3D' },
   { keys: 'F', desc: 'Basculer le mode plein écran du lecteur BD' },
   { keys: 'Échap', desc: 'Fermer un aperçu, un tiroir ou cette fenêtre' },
