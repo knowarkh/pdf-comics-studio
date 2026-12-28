@@ -37,8 +37,8 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
 
   const [singleMode, setSingleMode] = useState<boolean>(() => window.innerWidth < 768);
   const [soundOn, setSoundOn] = useState(true);
-  const [currentSheet, setCurrentSheet] = useState(0);
-  const [currentSingle, setCurrentSingle] = useState(0);
+  const [rawSheet, setCurrentSheet] = useState(0);
+  const [rawSingle, setCurrentSingle] = useState(0);
   const [movingSheet, setMovingSheet] = useState(-1);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [zoomScale, setZoomScale] = useState(1);
@@ -67,11 +67,8 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
   }, [pages]);
 
   const totalSheets = bookPages.length / 2;
-
-  useEffect(() => {
-    setCurrentSheet((prev) => Math.min(prev, totalSheets));
-    setCurrentSingle((prev) => Math.min(prev, Math.max(0, pages.length - 1)));
-  }, [totalSheets, pages.length]);
+  const currentSheet = Math.min(rawSheet, totalSheets);
+  const currentSingle = Math.min(rawSingle, Math.max(0, pages.length - 1));
 
   const resizeBook = useCallback(() => {
     const stage = stageRef.current;
@@ -125,14 +122,15 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
   useEffect(() => {
     if (!isFullscreen) {
       if (fsHideTimerRef.current !== null) window.clearTimeout(fsHideTimerRef.current);
-      setFsChromeVisible(true);
       return;
     }
-    pokeFullscreenChrome();
+    fsHideTimerRef.current = window.setTimeout(() => {
+      setFsChromeVisible(false);
+    }, 2500);
     return () => {
       if (fsHideTimerRef.current !== null) window.clearTimeout(fsHideTimerRef.current);
     };
-  }, [isFullscreen, pokeFullscreenChrome]);
+  }, [isFullscreen]);
 
   useEffect(() => {
     if (!zoomOpen) return;
@@ -317,7 +315,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
   const prevDisabled = meta.rtl ? atEnd : atStart;
   const nextDisabled = meta.rtl ? atStart : atEnd;
 
-  let pageLabel = '';
+  let pageLabel: string;
   if (singleMode) {
     pageLabel = `${getRoleLabel(currentSingle, pages.length)} (${currentSingle + 1}/${pages.length})`;
   } else if (currentSheet === 0) {

@@ -155,10 +155,11 @@ export default function App() {
   }, [comicPages]);
 
   useEffect(() => {
+    const timers = toastTimersRef.current;
     return () => {
       revokeComicPages(comicPagesRef.current);
-      toastTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
-      toastTimersRef.current.clear();
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
     };
   }, []);
 

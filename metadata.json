@@ -1,6 +1,0 @@
-{
-  "name": "BD & PDF Studio",
-  "description": "Boîte à outils tout-en-un 100 % locale pour organiser, feuilleter en 3D, imprimer en livret A5 vos BD/Comics et manipuler vos images et PDF.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

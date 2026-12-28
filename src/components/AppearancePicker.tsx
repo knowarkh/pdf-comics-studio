@@ -30,7 +30,7 @@ export interface UiStyleOption {
   };
 }
 
-export const UI_STYLE_OPTIONS: UiStyleOption[] = [
+const UI_STYLE_OPTIONS: UiStyleOption[] = [
   {
     id: 'studio',
     label: 'Studio',

@@ -60,7 +60,7 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
   const [overlayOpacity, setOverlayOpacity] = useState(0.5);
   const [zoomPct, setZoomPct] = useState<number>(100);
 
-  const [diffResult, setDiffResult] = useState<{ url: string; percent: number } | null>(null);
+  const [rawDiffResult, setDiffResult] = useState<{ url: string; percent: number } | null>(null);
   const [computingDiff, setComputingDiff] = useState(false);
 
   const proxyARef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
@@ -255,6 +255,8 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
     void run();
   }, [slotA, slotB, pageIndex, offsetB, onNotify]);
 
+  const diffResult = renderA && renderB ? rawDiffResult : null;
+
   // Calcul du mode Différence pixels uniquement lorsque demandé
   useEffect(() => {
     if (!renderA || !renderB) {
@@ -262,7 +264,6 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
         URL.revokeObjectURL(diffUrlRef.current);
         diffUrlRef.current = null;
       }
-      setDiffResult(null);
       return;
     }
     if (mode !== 'diff') {
@@ -270,9 +271,11 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
     }
 
     let cancelled = false;
-    setComputingDiff(true);
 
     const compute = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setComputingDiff(true);
       try {
         const [imgA, imgB] = await Promise.all([
           loadImageElement(renderA.url),

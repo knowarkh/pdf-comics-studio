@@ -162,8 +162,12 @@ const MAX_CBZ_TOTAL_BYTES = 400 * 1024 * 1024; // 400 Mo décompressés max
 
 export function sanitizeFilename(rawName: string, fallback = 'fichier'): string {
   const leaf = rawName.replace(/\\/g, '/').split('/').pop() || '';
-  const cleaned = leaf
-    .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '')
+  const cleaned = Array.from(leaf)
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code >= 0x20 && code !== 0x7f && !'<>:"|?*'.includes(ch);
+    })
+    .join('')
     .replace(/^\.+/, '')
     .trim();
   return cleaned || fallback;

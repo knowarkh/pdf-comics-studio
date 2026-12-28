@@ -99,7 +99,7 @@ export async function exportComicToCbz(
     const p = pages[i];
     const num = String(i + 1).padStart(padLen, '0');
     let blob: Blob;
-    let ext = 'jpg';
+    let ext: string;
 
     if (p.file) {
       blob = p.file;
