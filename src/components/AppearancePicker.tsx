@@ -209,6 +209,41 @@ export function AppearancePicker({
       aria-label={t('Apparence et style d’interface', 'Appearance and interface style')}
       className={`absolute z-50 rounded-xl border border-ui-border bg-ui-surface shadow-2xl p-2.5 space-y-2.5 ${popoverPositionClass}`}
     >
+      {/* Langue FR / EN en segmenté */}
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <span className="text-xs font-bold text-ui-ink">{t('Langue', 'Language')}</span>
+        <div
+          role="group"
+          aria-label={t('Langue de l’interface', 'Interface language')}
+          className="inline-flex items-center p-0.5 rounded-lg border border-ui-border bg-ui-surface-muted"
+        >
+          <button
+            type="button"
+            aria-pressed={locale === 'fr'}
+            onClick={() => setLocale('fr')}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-mono-num font-bold transition-colors cursor-pointer ${
+              locale === 'fr'
+                ? 'bg-ui-surface text-ui-ink shadow-xs'
+                : 'text-ui-ink-muted hover:text-ui-ink'
+            }`}
+          >
+            FR
+          </button>
+          <button
+            type="button"
+            aria-pressed={locale === 'en'}
+            onClick={() => setLocale('en')}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-mono-num font-bold transition-colors cursor-pointer ${
+              locale === 'en'
+                ? 'bg-ui-surface text-ui-ink shadow-xs'
+                : 'text-ui-ink-muted hover:text-ui-ink'
+            }`}
+          >
+            EN
+          </button>
+        </div>
+      </div>
+
       {/* Mode Clair / Sombre en segmenté moderne */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <span className="text-xs font-bold text-ui-ink">{t('Apparence', 'Appearance')}</span>
@@ -242,41 +277,6 @@ export function AppearancePicker({
           >
             <Sun className="w-3 h-3" />
             {t('Clair', 'Light')}
-          </button>
-        </div>
-      </div>
-
-      {/* Langue FR / EN en segmenté identique */}
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <span className="text-xs font-bold text-ui-ink">{t('Langue', 'Language')}</span>
-        <div
-          role="group"
-          aria-label={t('Langue de l’interface', 'Interface language')}
-          className="inline-flex items-center p-0.5 rounded-lg border border-ui-border bg-ui-surface-muted"
-        >
-          <button
-            type="button"
-            aria-pressed={locale === 'fr'}
-            onClick={() => setLocale('fr')}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-mono-num font-bold transition-colors cursor-pointer ${
-              locale === 'fr'
-                ? 'bg-ui-surface text-ui-ink shadow-xs'
-                : 'text-ui-ink-muted hover:text-ui-ink'
-            }`}
-          >
-            FR
-          </button>
-          <button
-            type="button"
-            aria-pressed={locale === 'en'}
-            onClick={() => setLocale('en')}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-mono-num font-bold transition-colors cursor-pointer ${
-              locale === 'en'
-                ? 'bg-ui-surface text-ui-ink shadow-xs'
-                : 'text-ui-ink-muted hover:text-ui-ink'
-            }`}
-          >
-            EN
           </button>
         </div>
       </div>
@@ -480,16 +480,6 @@ export function AppearancePicker({
 
         <button
           type="button"
-          onClick={toggleLocale}
-          title={locale === 'fr' ? 'Switch to English (EN)' : 'Passer en Français (FR)'}
-          aria-label={locale === 'fr' ? 'Switch to English' : 'Passer en Français'}
-          className="px-2 py-2 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-[11px] font-mono-num font-bold leading-4 text-ui-ink transition-colors cursor-pointer shrink-0"
-        >
-          {locale.toUpperCase()}
-        </button>
-
-        <button
-          type="button"
           onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
           title={theme === 'dark' ? t('Passer en thème clair', 'Switch to light theme') : t('Passer en thème sombre', 'Switch to dark theme')}
           aria-label={theme === 'dark' ? t('Passer en thème clair', 'Switch to light theme') : t('Passer en thème sombre', 'Switch to dark theme')}
@@ -500,6 +490,16 @@ export function AppearancePicker({
           ) : (
             <Moon className="w-4 h-4 text-ui-ink-muted" />
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleLocale}
+          title={locale === 'fr' ? 'Switch to English (EN)' : 'Passer en Français (FR)'}
+          aria-label={locale === 'fr' ? 'Switch to English' : 'Passer en Français'}
+          className="px-2 py-2 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-[11px] font-mono-num font-bold leading-4 text-ui-ink transition-colors cursor-pointer shrink-0"
+        >
+          {locale.toUpperCase()}
         </button>
       </div>
 
