@@ -89,8 +89,8 @@ export const APP_CHANGELOG: ChangelogEntry[] = [
       {
         type: 'feat',
         text: {
-          fr: 'Reprise du POC 100 % local (9 modules PDF, images et Studio BD/Comics) hors Google AI Studio.',
-          en: 'Standalone 100% local migration of the 9 PDF, image, and Comic Studio modules.',
+          fr: 'Première version 100 % locale (9 modules PDF, images et Studio BD/Comics) dans le navigateur.',
+          en: 'Initial 100% local release with 9 PDF, image, and Comic Studio modules in the browser.',
         },
       },
       {

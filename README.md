@@ -83,7 +83,7 @@ Ouvrir `http://localhost:3000`.
 
 ## Roadmap
 
-- [x] **Alpha (`v0.1.0-alpha.1`)** — Nettoyage post-AI Studio (dépendances inutiles, `strict: true`, ESLint), ErrorBoundary et fondations propres.
+- [x] **Alpha (`v0.1.0-alpha.1`)** — Socle TypeScript strict, ESLint, ErrorBoundary et fondations propres.
 - [x] **Bêta (`v0.2.0-beta.1`)** — Hub d'accueil & `⌘K`, socle UX mobile/desktop, PWA hors-ligne + polices auto-hébergées, changelog/contact, CSP/HSTS et tests Vitest.
 - [ ] **v1.0.0** — Audit pré-MEP Lighthouse, déploiement `pdf-comics.arkhworks.com`, monitoring Better Stack et référencement Hub.
 

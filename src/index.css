@@ -287,7 +287,7 @@ html[data-ui-style="comics"] .ui-card {
 }
 
 /* ==========================================
-   FLIPBOOK 3D ENGINE (Fidèle à bd-studio.html)
+   FLIPBOOK 3D ENGINE
    ========================================== */
 .book-wrapper {
   perspective: 2400px;

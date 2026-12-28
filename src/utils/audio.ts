@@ -1,7 +1,7 @@
 let sharedAudioCtx: AudioContext | null = null;
 
 /**
- * Son synthétique de page tournée (Web Audio API, issu de bd-studio.html).
+ * Son synthétique de page tournée (Web Audio API).
  */
 export function playFlipSound(): void {
   try {
