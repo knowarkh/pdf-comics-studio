@@ -112,6 +112,9 @@ export function toWinAnsiSafe(input: string): string {
     .replace(/[“”«»]/g, '"')
     .replace(/[–—]/g, '-')
     .replace(/…/g, '...')
+    .replace(/œ/g, 'oe')
+    .replace(/Œ/g, 'OE')
+    .replace(/€/g, 'EUR')
     .replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
 }
 
@@ -299,7 +302,6 @@ export async function stampPdfBytes(
     // 1. Filigrane texte
     if (enableWatermark && safeWatermark) {
       const textWidth = fontBold.widthOfTextAtSize(safeWatermark, watermarkSize);
-      const textHeight = fontBold.heightAtSize(watermarkSize);
       const rad = (watermarkAngle * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
@@ -329,8 +331,9 @@ export async function stampPdfBytes(
       } else {
         const tileSize = Math.max(14, Math.round(watermarkSize * 0.52));
         const tileTw = fontBold.widthOfTextAtSize(safeWatermark, tileSize);
+        const tileTh = fontBold.heightAtSize(tileSize);
         const stepX = Math.max(150, tileTw + 90);
-        const stepY = Math.max(120, textHeight + 95);
+        const stepY = Math.max(120, tileTh + 95);
         for (let y = stepY * 0.45; y < height + stepY * 0.4; y += stepY) {
           for (let x = stepX * 0.35; x < width + stepX * 0.4; x += stepX) {
             drawCenteredWatermark(x, y, tileSize);
