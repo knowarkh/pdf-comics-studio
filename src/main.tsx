@@ -18,6 +18,7 @@ import { SpeedInsights } from '@vercel/speed-insights/react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { I18nProvider } from './i18n/index.tsx';
 import './index.css';
 
 try {
@@ -39,7 +40,9 @@ try {
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary fullScreen>
-    <App />
+    <I18nProvider>
+      <App />
+    </I18nProvider>
     <Analytics />
     <SpeedInsights />
   </ErrorBoundary>

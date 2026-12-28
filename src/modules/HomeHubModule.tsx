@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -14,6 +14,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { ComicPage, NotifyFn, ToolId } from '../types';
 import {
   createUid,
@@ -42,79 +43,6 @@ interface HubCard {
   featured?: boolean;
 }
 
-const HUB_GROUPS: { title: string; items: HubCard[] }[] = [
-  {
-    title: 'Outils PDF',
-    items: [
-      {
-        id: 'merge-pdf',
-        label: 'Fusionner des PDF',
-        subtitle: 'Assembler plusieurs fichiers dans l’ordre choisi',
-        icon: Files,
-      },
-      {
-        id: 'organize-pdf',
-        label: 'Organiser / Découper PDF',
-        subtitle: 'Pivoter, supprimer ou extraire des plages de pages',
-        icon: Scissors,
-      },
-      {
-        id: 'pdf-stamp',
-        label: 'Numérotation & Filigrane',
-        subtitle: 'Folios reliure, en-têtes et tampons PDF',
-        icon: Stamp,
-      },
-      {
-        id: 'metadata-editor',
-        label: 'Métadonnées PDF & CBZ',
-        subtitle: 'Éditer propriétés PDF, anonymiser ou ComicInfo.xml',
-        icon: Tag,
-      },
-    ],
-  },
-  {
-    title: 'Images & Contrôle',
-    items: [
-      {
-        id: 'images-to-pdf',
-        label: 'Images → PDF',
-        subtitle: 'Composer un PDF A4, A5, Comic US ou adapté',
-        icon: ImageIcon,
-      },
-      {
-        id: 'pdf-to-images',
-        label: 'PDF → Images / CBZ',
-        subtitle: 'Exporter en PNG, JPG, WebP, archive ZIP ou CBZ',
-        icon: FileImage,
-      },
-      {
-        id: 'image-optimizer',
-        label: 'Optimiseur d’images',
-        subtitle: 'Convertir, redimensionner et alléger par lot',
-        icon: Zap,
-      },
-      {
-        id: 'visual-compare',
-        label: 'Comparateur Avant / Après',
-        subtitle: 'Rideau interactif, fondu et carte de différences',
-        icon: SlidersHorizontal,
-      },
-    ],
-  },
-  {
-    title: 'BD, Comics & Manga',
-    items: [
-      {
-        id: 'comic-studio',
-        label: 'Studio BD & Comics',
-        subtitle: 'Organiser vos planches, feuilleter en Flipbook 3D (LTR/RTL) et imprimer en livret A5',
-        icon: BookOpen,
-        featured: true,
-      },
-    ],
-  },
-];
-
 interface SmartDropState {
   kind: 'pdf' | 'cbz' | 'images';
   files: File[];
@@ -129,8 +57,112 @@ export function HomeHubModule({
   onSendPagesToStudio,
   onNotify,
 }: HomeHubModuleProps) {
+  const { t } = useI18n();
   const [smartDrop, setSmartDrop] = useState<SmartDropState | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const hubGroups = useMemo<{ title: string; items: HubCard[] }[]>(
+    () => [
+      {
+        title: t('Outils PDF', 'PDF Tools'),
+        items: [
+          {
+            id: 'merge-pdf',
+            label: t('Fusionner des PDF', 'Merge PDFs'),
+            subtitle: t(
+              'Assembler plusieurs fichiers dans l’ordre choisi',
+              'Combine multiple PDF files in your preferred order'
+            ),
+            icon: Files,
+          },
+          {
+            id: 'organize-pdf',
+            label: t('Organiser / Découper PDF', 'Organize / Split PDF'),
+            subtitle: t(
+              'Pivoter, supprimer ou extraire des plages de pages',
+              'Rotate, delete, or extract custom page ranges'
+            ),
+            icon: Scissors,
+          },
+          {
+            id: 'pdf-stamp',
+            label: t('Numérotation & Filigrane', 'Page Numbers & Watermark'),
+            subtitle: t(
+              'Folios reliure, en-têtes et tampons PDF',
+              'Binding folios, headers, and custom PDF watermarks'
+            ),
+            icon: Stamp,
+          },
+          {
+            id: 'metadata-editor',
+            label: t('Métadonnées PDF & CBZ', 'PDF & CBZ Metadata'),
+            subtitle: t(
+              'Éditer propriétés PDF, anonymiser ou ComicInfo.xml',
+              'Edit PDF properties, scrub metadata, or ComicInfo.xml'
+            ),
+            icon: Tag,
+          },
+        ],
+      },
+      {
+        title: t('Images & Contrôle', 'Images & Inspection'),
+        items: [
+          {
+            id: 'images-to-pdf',
+            label: 'Images → PDF',
+            subtitle: t(
+              'Composer un PDF A4, A5, Comic US ou adapté',
+              'Build an A4, A5, US Comic, or fitted PDF'
+            ),
+            icon: ImageIcon,
+          },
+          {
+            id: 'pdf-to-images',
+            label: 'PDF → Images / CBZ',
+            subtitle: t(
+              'Exporter en PNG, JPG, WebP, archive ZIP ou CBZ',
+              'Export as PNG, JPG, WebP, ZIP, or CBZ archive'
+            ),
+            icon: FileImage,
+          },
+          {
+            id: 'image-optimizer',
+            label: t('Optimiseur d’images', 'Image Optimizer'),
+            subtitle: t(
+              'Convertir, redimensionner et alléger par lot',
+              'Batch convert, resize, and compress images'
+            ),
+            icon: Zap,
+          },
+          {
+            id: 'visual-compare',
+            label: t('Comparateur Avant / Après', 'Before / After Compare'),
+            subtitle: t(
+              'Rideau interactif, fondu et carte de différences',
+              'Interactive curtain, blend, and pixel diff map'
+            ),
+            icon: SlidersHorizontal,
+          },
+        ],
+      },
+      {
+        title: t('BD, Comics & Manga', 'Comics & Manga'),
+        items: [
+          {
+            id: 'comic-studio',
+            label: t('Studio BD & Comics', 'Comic Studio'),
+            subtitle: t(
+              'Organiser vos planches, feuilleter en Flipbook 3D (LTR/RTL) et imprimer en livret A5',
+              'Organize pages, read in a 3D Flipbook (LTR/RTL), and print A5 booklets'
+            ),
+            icon: BookOpen,
+            featured: true,
+          },
+        ],
+      },
+    ],
+    [t]
+  );
 
   const handleSmartFiles = (incoming: FileList | File[]) => {
     const list = Array.from(incoming);
@@ -141,7 +173,7 @@ export function HomeHubModule({
       setSmartDrop({
         kind: 'cbz',
         files: [cbz],
-        summary: `Archive BD détectée : ${cbz.name}`,
+        summary: t(`Archive BD détectée : ${cbz.name}`, `Comic archive detected: ${cbz.name}`),
       });
       return;
     }
@@ -153,8 +185,8 @@ export function HomeHubModule({
         files: pdfs,
         summary:
           pdfs.length === 1
-            ? `PDF détecté : ${pdfs[0].name}`
-            : `${pdfs.length} fichiers PDF détectés`,
+            ? t(`PDF détecté : ${pdfs[0].name}`, `PDF detected: ${pdfs[0].name}`)
+            : t(`${pdfs.length} fichiers PDF détectés`, `${pdfs.length} PDF files detected`),
       });
       return;
     }
@@ -164,12 +196,21 @@ export function HomeHubModule({
       setSmartDrop({
         kind: 'images',
         files: images,
-        summary: `${images.length} image${images.length > 1 ? 's' : ''} détectée${images.length > 1 ? 's' : ''}`,
+        summary: t(
+          `${images.length} image${images.length > 1 ? 's' : ''} détectée${images.length > 1 ? 's' : ''}`,
+          `${images.length} image${images.length > 1 ? 's' : ''} detected`
+        ),
       });
       return;
     }
 
-    onNotify('error', 'Format non reconnu. Déposez un PDF, une archive .cbz ou des images.');
+    onNotify(
+      'error',
+      t(
+        'Format non reconnu. Déposez un PDF, une archive .cbz ou des images.',
+        'Unsupported format. Drop a PDF, a .cbz archive, or images.'
+      )
+    );
   };
 
   const openImagesInStudio = async (files: File[]) => {
@@ -195,14 +236,23 @@ export function HomeHubModule({
         }
       }
       if (pages.length === 0) {
-        onNotify('error', 'Aucune image valide n’a pu être chargée.');
+        onNotify(
+          'error',
+          t('Aucune image valide n’a pu être chargée.', 'No valid image could be loaded.')
+        );
         return;
       }
       setSmartDrop(null);
-      onSendPagesToStudio(pages, 'Ma BD / Comic Book');
+      onSendPagesToStudio(pages, t('Ma BD / Comic Book', 'My Comic Book'));
     } catch {
       pages.forEach((p) => URL.revokeObjectURL(p.src));
-      onNotify('error', 'Erreur lors de l’ouverture des images dans le Studio BD.');
+      onNotify(
+        'error',
+        t(
+          'Erreur lors de l’ouverture des images dans le Studio BD.',
+          'Failed to open images in Comic Studio.'
+        )
+      );
     } finally {
       setBusy(false);
     }
@@ -213,14 +263,25 @@ export function HomeHubModule({
     try {
       const pages = await extractImagesFromCbz(file);
       if (pages.length === 0) {
-        onNotify('error', 'Aucune planche image trouvée dans cette archive CBZ.');
+        onNotify(
+          'error',
+          t(
+            'Aucune planche image trouvée dans cette archive CBZ.',
+            'No image pages found inside this CBZ archive.'
+          )
+        );
         return;
       }
       const title = file.name.replace(/\.cbz$/i, '').replace(/[_-]+/g, ' ').trim();
       setSmartDrop(null);
-      onSendPagesToStudio(pages, title || 'Ma BD / Comic Book');
+      onSendPagesToStudio(pages, title || t('Ma BD / Comic Book', 'My Comic Book'));
     } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : 'Impossible de lire cette archive CBZ.');
+      onNotify(
+        'error',
+        err instanceof Error
+          ? err.message
+          : t('Impossible de lire cette archive CBZ.', 'Unable to read this CBZ archive.')
+      );
     } finally {
       setBusy(false);
     }
@@ -231,30 +292,38 @@ export function HomeHubModule({
       <div className="max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-8">
         {/* Hero compact */}
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                <Lock className="w-3.5 h-3.5" />
-                100 % local dans votre navigateur · Zéro upload
-              </div>
-              <h1 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-ui-ink">
-                Votre atelier PDF, Images &amp; BD
-              </h1>
-              <p className="text-sm text-ui-ink-muted max-w-2xl">
-                Manipulez vos PDF, optimisez vos images ou feuilletez vos BD/Comics en 3D et
-                imprimez-les en livret A5 — instantanément et hors-ligne.
-              </p>
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              <Lock className="w-3.5 h-3.5" />
+              {t(
+                '100 % local dans votre navigateur · Zéro upload',
+                '100% local in your browser · Zero uploads'
+              )}
             </div>
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-ui-ink">
+              {t('Votre atelier PDF, Images & BD', 'Your PDF, Image & Comic Studio')}
+            </h1>
+            <p className="text-sm text-ui-ink-muted max-w-2xl">
+              {t(
+                'Manipulez vos PDF, optimisez vos images ou feuilletez vos BD/Comics en 3D et imprimez-les en livret A5 — instantanément et hors-ligne.',
+                'Edit PDFs, optimize images, or flip through your comics in 3D and print A5 booklets — instantly and offline.'
+              )}
+            </p>
           </div>
 
-          {/* Zone de dépôt universelle intelligente */}
           <DropZone
             compact
-            title="Déposez un PDF, une archive .cbz ou des images pour démarrer"
-            description="Détection automatique du format pour ouvrir directement le bon outil."
+            title={t(
+              'Déposez un PDF, une archive .cbz ou des images pour démarrer',
+              'Drop a PDF, .cbz archive, or images to get started'
+            )}
+            description={t(
+              'Détection automatique du format pour ouvrir directement le bon outil.',
+              'Automatic format detection routes you directly to the right tool.'
+            )}
             accept=".pdf,.cbz,application/pdf,image/png,image/jpeg,image/webp,image/avif"
             multiple
-            primaryButtonLabel="Importer des fichiers"
+            primaryButtonLabel={t('Importer des fichiers', 'Import files')}
             onFiles={handleSmartFiles}
           />
 
@@ -267,7 +336,10 @@ export function HomeHubModule({
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-ui-ink truncate">{smartDrop.summary}</p>
                   <p className="text-[11px] text-ui-ink-muted">
-                    Choisissez l’outil dans lequel ouvrir votre sélection :
+                    {t(
+                      'Choisissez l’outil dans lequel ouvrir votre sélection :',
+                      'Choose which tool to open your selection in:'
+                    )}
                   </p>
                 </div>
               </div>
@@ -283,7 +355,7 @@ export function HomeHubModule({
                       }}
                       className="px-3.5 py-2 min-h-[40px] rounded-xl ui-btn-primary text-xs font-bold cursor-pointer"
                     >
-                      Organiser / Découper
+                      {t('Organiser / Découper', 'Organize / Split')}
                     </button>
                     <button
                       type="button"
@@ -293,7 +365,9 @@ export function HomeHubModule({
                       }}
                       className="px-3.5 py-2 min-h-[40px] rounded-xl border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-xs font-semibold text-ui-ink cursor-pointer"
                     >
-                      {smartDrop.files.length > 1 ? 'Fusionner des PDF' : 'PDF → Images / CBZ'}
+                      {smartDrop.files.length > 1
+                        ? t('Fusionner des PDF', 'Merge PDFs')
+                        : 'PDF → Images / CBZ'}
                     </button>
                   </>
                 )}
@@ -317,7 +391,9 @@ export function HomeHubModule({
                       onClick={() => void openImagesInStudio(smartDrop.files)}
                       className="px-3.5 py-2 min-h-[40px] rounded-xl border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-xs font-semibold text-ui-ink cursor-pointer disabled:opacity-50"
                     >
-                      {busy ? 'Ouverture…' : 'Ouvrir dans Studio BD'}
+                      {busy
+                        ? t('Ouverture…', 'Opening…')
+                        : t('Ouvrir dans Studio BD', 'Open in Comic Studio')}
                     </button>
                   </>
                 )}
@@ -330,7 +406,9 @@ export function HomeHubModule({
                       onClick={() => void openCbzInStudio(smartDrop.files[0])}
                       className="px-3.5 py-2 min-h-[40px] rounded-xl ui-btn-primary text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
-                      {busy ? 'Extraction…' : 'Feuilleter dans Studio BD'}
+                      {busy
+                        ? t('Extraction…', 'Extracting…')
+                        : t('Feuilleter dans Studio BD', 'Read in Comic Studio')}
                     </button>
                     <button
                       type="button"
@@ -341,7 +419,7 @@ export function HomeHubModule({
                       }}
                       className="px-3.5 py-2 min-h-[40px] rounded-xl border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-xs font-semibold text-ui-ink cursor-pointer"
                     >
-                      Éditer ComicInfo.xml
+                      {t('Éditer ComicInfo.xml', 'Edit ComicInfo.xml')}
                     </button>
                   </>
                 )}
@@ -349,7 +427,7 @@ export function HomeHubModule({
                 <button
                   type="button"
                   onClick={() => setSmartDrop(null)}
-                  aria-label="Fermer la suggestion"
+                  aria-label={t('Fermer la suggestion', 'Dismiss suggestion')}
                   className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -361,7 +439,7 @@ export function HomeHubModule({
 
         {/* Grille des 9 outils par catégorie */}
         <div className="space-y-7">
-          {HUB_GROUPS.map((group) => (
+          {hubGroups.map((group) => (
             <section key={group.title} className="space-y-3">
               <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-ui-ink-muted">
                 {group.title}
@@ -403,7 +481,11 @@ export function HomeHubModule({
                             </h3>
                             {item.id === 'comic-studio' && comicPageCount > 0 && (
                               <span className="text-[11px] font-mono-num font-bold px-2 py-0.5 rounded-full bg-ui-accent-soft text-ui-accent-text">
-                                {comicPageCount} page{comicPageCount > 1 ? 's' : ''}
+                                {comicPageCount}{' '}
+                                {t(
+                                  `page${comicPageCount > 1 ? 's' : ''}`,
+                                  `page${comicPageCount > 1 ? 's' : ''}`
+                                )}
                               </span>
                             )}
                           </div>
@@ -414,7 +496,7 @@ export function HomeHubModule({
                       </div>
 
                       <div className="inline-flex items-center gap-1 text-xs font-bold text-ui-accent-text shrink-0">
-                        <span>Ouvrir</span>
+                        <span>{t('Ouvrir', 'Open')}</span>
                         <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
                       </div>
                     </button>

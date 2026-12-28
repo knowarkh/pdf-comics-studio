@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { FolderOpen, Sparkles, Upload } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 interface DropZoneProps {
   title: string;
@@ -44,14 +45,16 @@ export function DropZone({
   accept,
   multiple = true,
   allowFolder = false,
-  primaryButtonLabel = 'Sélectionner des fichiers',
+  primaryButtonLabel,
   compact = false,
   onFiles,
 }: DropZoneProps) {
+  const { t } = useI18n();
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const formatBadges = useMemo(() => parseFormatBadges(accept), [accept]);
+  const resolvedPrimaryLabel = primaryButtonLabel ?? t('Sélectionner des fichiers', 'Select files');
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -108,7 +111,7 @@ export function DropZone({
 
       <div className="relative z-10 space-y-1.5 max-w-lg">
         <h3 className="font-display text-base font-bold text-ui-ink">
-          {isDragging ? 'Relâchez pour importer vos fichiers' : title}
+          {isDragging ? t('Relâchez pour importer vos fichiers', 'Drop to import your files') : title}
         </h3>
         <p className="text-sm text-ui-ink-muted leading-relaxed">{description}</p>
       </div>
@@ -120,7 +123,7 @@ export function DropZone({
           className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold ui-btn-primary cursor-pointer whitespace-nowrap"
         >
           <Upload className="w-4 h-4" />
-          {primaryButtonLabel}
+          {resolvedPrimaryLabel}
         </button>
 
         {allowFolder && (
@@ -130,7 +133,7 @@ export function DropZone({
             className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink transition-colors cursor-pointer whitespace-nowrap"
           >
             <FolderOpen className="w-4 h-4" />
-            Ouvrir un dossier
+            {t('Ouvrir un dossier', 'Open folder')}
           </button>
         )}
       </div>

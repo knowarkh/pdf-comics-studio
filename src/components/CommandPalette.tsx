@@ -4,6 +4,7 @@ import {
   CornerDownLeft,
   FileImage,
   Files,
+  Globe,
   Home,
   Image as ImageIcon,
   Info,
@@ -19,6 +20,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { ToolId, UiStyle } from '../types';
 
 interface CommandPaletteProps {
@@ -36,7 +38,7 @@ interface CommandPaletteProps {
 
 interface CommandItem {
   id: string;
-  group: 'Outils' | 'Apparence' | 'Actions';
+  group: string;
   label: string;
   subtitle: string;
   keywords: string;
@@ -57,27 +59,32 @@ export function CommandPalette({
   onToggleSidebar,
   onOpenAbout,
 }: CommandPaletteProps) {
+  const { locale, toggleLocale, t } = useI18n();
   const [query, setQuery] = useState('');
   const [rawIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const items = useMemo<CommandItem[]>(
-    () => [
+  const items = useMemo<CommandItem[]>(() => {
+    const toolsGroup = t('Outils', 'Tools');
+    const appearanceGroup = t('Apparence', 'Appearance');
+    const actionsGroup = t('Actions', 'Actions');
+
+    return [
       {
         id: 'tool-home',
-        group: 'Outils',
-        label: 'Accueil — Tous les outils',
-        subtitle: 'Hub rapide et dépôt intelligent',
-        keywords: 'home accueil hub depart',
+        group: toolsGroup,
+        label: t('Accueil — Tous les outils', 'Home — All tools'),
+        subtitle: t('Hub rapide et dépôt intelligent', 'Quick hub and smart file drop'),
+        keywords: 'home accueil hub depart start',
         icon: Home,
         active: activeTool === 'home',
         run: () => onSelectTool('home'),
       },
       {
         id: 'tool-merge-pdf',
-        group: 'Outils',
-        label: 'Fusionner des PDF',
-        subtitle: 'Assembler plusieurs PDF dans l’ordre',
+        group: toolsGroup,
+        label: t('Fusionner des PDF', 'Merge PDFs'),
+        subtitle: t('Assembler plusieurs PDF dans l’ordre', 'Combine multiple PDFs in order'),
         keywords: 'merge fusion assembler combiner pdf',
         icon: Files,
         active: activeTool === 'merge-pdf',
@@ -85,9 +92,9 @@ export function CommandPalette({
       },
       {
         id: 'tool-organize-pdf',
-        group: 'Outils',
-        label: 'Organiser / Découper PDF',
-        subtitle: 'Pivoter, supprimer, extraire des pages',
+        group: toolsGroup,
+        label: t('Organiser / Découper PDF', 'Organize / Split PDF'),
+        subtitle: t('Pivoter, supprimer, extraire des pages', 'Rotate, delete, or extract pages'),
         keywords: 'organize decouper split rotate pivoter supprimer extraire pdf',
         icon: Scissors,
         active: activeTool === 'organize-pdf',
@@ -95,9 +102,9 @@ export function CommandPalette({
       },
       {
         id: 'tool-pdf-stamp',
-        group: 'Outils',
-        label: 'Numérotation & Filigrane',
-        subtitle: 'Folios reliure & tampon PDF',
+        group: toolsGroup,
+        label: t('Numérotation & Filigrane', 'Page Numbers & Watermark'),
+        subtitle: t('Folios reliure & tampon PDF', 'Binding folios & PDF watermark'),
         keywords: 'stamp watermark filigrane numero folio tampon pdf',
         icon: Stamp,
         active: activeTool === 'pdf-stamp',
@@ -105,98 +112,116 @@ export function CommandPalette({
       },
       {
         id: 'tool-images-to-pdf',
-        group: 'Outils',
-        label: 'Images → PDF',
-        subtitle: 'Convertir des images en A4, A5 ou Comic US',
-        keywords: 'images jpg png webp vers pdf convertir',
+        group: toolsGroup,
+        label: t('Images → PDF', 'Images → PDF'),
+        subtitle: t(
+          'Convertir des images en A4, A5 ou Comic US',
+          'Convert images to A4, A5, or US Comic PDF'
+        ),
+        keywords: 'images jpg png webp vers pdf convert',
         icon: ImageIcon,
         active: activeTool === 'images-to-pdf',
         run: () => onSelectTool('images-to-pdf'),
       },
       {
         id: 'tool-pdf-to-images',
-        group: 'Outils',
-        label: 'PDF → Images / CBZ',
-        subtitle: 'Extraire en PNG, JPG, WebP, ZIP ou CBZ',
-        keywords: 'pdf vers images png jpg webp zip cbz extraire',
+        group: toolsGroup,
+        label: t('PDF → Images / CBZ', 'PDF → Images / CBZ'),
+        subtitle: t('Extraire en PNG, JPG, WebP, ZIP ou CBZ', 'Export as PNG, JPG, WebP, ZIP, or CBZ'),
+        keywords: 'pdf images png jpg webp zip cbz export extract',
         icon: FileImage,
         active: activeTool === 'pdf-to-images',
         run: () => onSelectTool('pdf-to-images'),
       },
       {
         id: 'tool-image-optimizer',
-        group: 'Outils',
-        label: 'Optimiseur d’images',
-        subtitle: 'Convertir, redimensionner & alléger par lot',
-        keywords: 'optimiser compresser webp jpg png resize lot',
+        group: toolsGroup,
+        label: t('Optimiseur d’images', 'Image Optimizer'),
+        subtitle: t(
+          'Convertir, redimensionner & alléger par lot',
+          'Batch convert, resize, and compress'
+        ),
+        keywords: 'optimiser compresser webp jpg png resize batch lot',
         icon: Zap,
         active: activeTool === 'image-optimizer',
         run: () => onSelectTool('image-optimizer'),
       },
       {
         id: 'tool-metadata-editor',
-        group: 'Outils',
-        label: 'Métadonnées PDF & CBZ',
-        subtitle: 'Propriétés PDF & ComicInfo.xml',
-        keywords: 'metadata metadonnees comicinfo xml auteur titre anonymiser',
+        group: toolsGroup,
+        label: t('Métadonnées PDF & CBZ', 'PDF & CBZ Metadata'),
+        subtitle: t('Propriétés PDF & ComicInfo.xml', 'PDF properties & ComicInfo.xml'),
+        keywords: 'metadata metadonnees comicinfo xml author auteur title anonymize',
         icon: Tag,
         active: activeTool === 'metadata-editor',
         run: () => onSelectTool('metadata-editor'),
       },
       {
         id: 'tool-visual-compare',
-        group: 'Outils',
-        label: 'Comparateur Avant / Après',
-        subtitle: 'Rideau, fondu & différences pixels',
-        keywords: 'compare comparateur diff avant apres rideau',
+        group: toolsGroup,
+        label: t('Comparateur Avant / Après', 'Before / After Compare'),
+        subtitle: t('Rideau, fondu & différences pixels', 'Curtain, blend & pixel diff'),
+        keywords: 'compare comparateur diff before after avant apres',
         icon: SlidersHorizontal,
         active: activeTool === 'visual-compare',
         run: () => onSelectTool('visual-compare'),
       },
       {
         id: 'tool-comic-studio',
-        group: 'Outils',
-        label: 'Studio BD & Comics',
-        subtitle: 'Organiser, Flipbook 3D, Livret A5',
-        keywords: 'bd comics manga flipbook 3d livret a5 impression cbz',
+        group: toolsGroup,
+        label: t('Studio BD & Comics', 'Comic Studio'),
+        subtitle: t('Organiser, Flipbook 3D, Livret A5', 'Organize, 3D Flipbook, A5 Booklet'),
+        keywords: 'bd comics manga flipbook 3d livret booklet a5 print cbz',
         icon: BookOpen,
         active: activeTool === 'comic-studio',
         run: () => onSelectTool('comic-studio'),
       },
       {
         id: 'theme-toggle',
-        group: 'Apparence',
-        label: theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre',
-        subtitle: 'Basculer le mode jour / nuit',
+        group: appearanceGroup,
+        label:
+          theme === 'dark'
+            ? t('Passer en thème clair', 'Switch to light theme')
+            : t('Passer en thème sombre', 'Switch to dark theme'),
+        subtitle: t('Basculer le mode jour / nuit', 'Toggle day / night mode'),
         keywords: 'theme dark light clair sombre nuit jour',
         icon: theme === 'dark' ? Sun : Moon,
         run: () => onThemeChange(theme === 'dark' ? 'light' : 'dark'),
       },
       {
+        id: 'locale-toggle',
+        group: appearanceGroup,
+        label: locale === 'fr' ? 'Switch language to English (EN)' : 'Passer la langue en Français (FR)',
+        subtitle: t('Interface bilingue FR / EN', 'Bilingual FR / EN interface'),
+        keywords: 'langue language english francais french fr en i18n',
+        icon: Globe,
+        run: toggleLocale,
+      },
+      {
         id: 'style-studio',
-        group: 'Apparence',
-        label: 'Style visuel : Studio',
-        subtitle: 'Épuré et précis',
-        keywords: 'style studio apparence',
+        group: appearanceGroup,
+        label: t('Style visuel : Studio', 'Visual style: Studio'),
+        subtitle: t('Épuré et précis', 'Clean and crisp'),
+        keywords: 'style studio appearance apparence',
         icon: Palette,
         active: uiStyle === 'studio',
         run: () => onStyleChange('studio'),
       },
       {
         id: 'style-papeterie',
-        group: 'Apparence',
-        label: 'Style visuel : Papeterie',
-        subtitle: 'Atelier d’édition chaleureux',
-        keywords: 'style papeterie papier edition',
+        group: appearanceGroup,
+        label: t('Style visuel : Papeterie', 'Visual style: Stationery'),
+        subtitle: t('Atelier d’édition chaleureux', 'Warm editorial paper feel'),
+        keywords: 'style papeterie stationery paper edition',
         icon: Palette,
         active: uiStyle === 'papeterie',
         run: () => onStyleChange('papeterie'),
       },
       {
         id: 'style-comics',
-        group: 'Apparence',
-        label: 'Style visuel : Comics',
-        subtitle: 'Encre franche & contraste pop',
+        group: appearanceGroup,
+        label: t('Style visuel : Comics', 'Visual style: Comics'),
+        subtitle: t('Encre franche & contraste pop', 'Bold ink & pop contrast'),
         keywords: 'style comics bd pop',
         icon: Palette,
         active: uiStyle === 'comics',
@@ -204,44 +229,46 @@ export function CommandPalette({
       },
       {
         id: 'style-pixel',
-        group: 'Apparence',
-        label: 'Style visuel : Pixel',
-        subtitle: 'Grille technique rétro',
-        keywords: 'style pixel retro grille',
+        group: appearanceGroup,
+        label: t('Style visuel : Pixel', 'Visual style: Pixel'),
+        subtitle: t('Grille technique rétro', 'Retro technical grid'),
+        keywords: 'style pixel retro grid grille',
         icon: Palette,
         active: uiStyle === 'pixel',
         run: () => onStyleChange('pixel'),
       },
       {
         id: 'action-sidebar',
-        group: 'Actions',
-        label: 'Replier / Déplier la barre latérale',
-        subtitle: 'Gagner de la place sur l’espace de travail',
-        keywords: 'sidebar barre laterale replier deplier',
+        group: actionsGroup,
+        label: t('Replier / Déplier la barre latérale', 'Collapse / Expand sidebar'),
+        subtitle: t('Gagner de la place sur l’espace de travail', 'Free up workspace width'),
+        keywords: 'sidebar barre laterale replier deplier collapse',
         icon: PanelLeft,
         run: onToggleSidebar,
       },
       {
         id: 'action-about',
-        group: 'Actions',
-        label: 'À propos, Versions & Contact',
-        subtitle: 'Changelog hors-ligne, raccourcis et contact',
-        keywords: 'about a propos versions changelog contact aide raccourcis',
+        group: actionsGroup,
+        label: t('À propos, Versions & Contact', 'About, Releases & Contact'),
+        subtitle: t('Changelog hors-ligne, raccourcis et contact', 'Offline changelog, shortcuts & contact'),
+        keywords: 'about a propos versions changelog contact help aide shortcuts',
         icon: Info,
         run: onOpenAbout,
       },
-    ],
-    [
-      activeTool,
-      theme,
-      uiStyle,
-      onSelectTool,
-      onThemeChange,
-      onStyleChange,
-      onToggleSidebar,
-      onOpenAbout,
-    ]
-  );
+    ];
+  }, [
+    activeTool,
+    theme,
+    uiStyle,
+    locale,
+    t,
+    toggleLocale,
+    onSelectTool,
+    onThemeChange,
+    onStyleChange,
+    onToggleSidebar,
+    onOpenAbout,
+  ]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -302,7 +329,7 @@ export function CommandPalette({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Palette de commandes rapide"
+      aria-label={t('Palette de commandes rapide', 'Quick command palette')}
       onClick={handleClose}
       className="no-print fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-start justify-center pt-[10vh] px-3 sm:px-6 safe-pt"
     >
@@ -321,13 +348,16 @@ export function CommandPalette({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder="Aller à un outil, changer de style, thème…"
+            placeholder={t(
+              'Aller à un outil, changer de style, langue, thème…',
+              'Jump to a tool, switch style, language, or theme…'
+            )}
             className="flex-1 bg-transparent text-sm text-ui-ink placeholder:text-ui-ink-muted focus:outline-none"
           />
           <button
             type="button"
             onClick={handleClose}
-            aria-label="Fermer la palette"
+            aria-label={t('Fermer la palette', 'Close palette')}
             className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -337,7 +367,7 @@ export function CommandPalette({
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {filtered.length === 0 ? (
             <div className="px-4 py-8 text-center text-xs text-ui-ink-muted">
-              Aucun résultat pour « {query} ».
+              {t(`Aucun résultat pour « ${query} ».`, `No results for “${query}”.`)}
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -372,7 +402,7 @@ export function CommandPalette({
                           <span>{item.label}</span>
                           {item.active && (
                             <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.2 rounded bg-ui-surface border border-ui-border text-ui-ink-muted">
-                              Actif
+                              {t('Actif', 'Active')}
                             </span>
                           )}
                         </div>
@@ -390,7 +420,9 @@ export function CommandPalette({
         </div>
 
         <div className="px-4 py-2 border-t border-ui-border bg-ui-surface-muted flex items-center justify-between text-[11px] text-ui-ink-muted shrink-0">
-          <span>↑↓ naviguer · ↵ ouvrir · Échap fermer</span>
+          <span>
+            {t('↑↓ naviguer · ↵ ouvrir · Échap fermer', '↑↓ navigate · ↵ open · Esc close')}
+          </span>
           <span className="font-mono-num">⌘K / Ctrl+K</span>
         </div>
       </div>

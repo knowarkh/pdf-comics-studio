@@ -20,6 +20,7 @@ export default defineConfig({
         'og-image.png',
       ],
       manifest: {
+        id: '/',
         name: 'PDF & Comics Studio',
         short_name: 'PDF & Comics',
         description:

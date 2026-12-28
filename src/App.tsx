@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -24,6 +24,7 @@ import {
 import type { ComicMeta, ComicPage, NotifyFn, ToastAction, ToastNotice, ToolId, UiStyle } from './types';
 import { createUid, revokeComicPages } from './utils/fileHelpers';
 import { AboutModal } from './components/AboutModal';
+import type { AboutTab } from './components/AboutModal';
 import { AppearancePicker } from './components/AppearancePicker';
 import { BrandLogo } from './components/BrandLogo';
 import { CommandPalette } from './components/CommandPalette';
@@ -31,6 +32,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { HomeHubModule } from './modules/HomeHubModule';
 import { APP_VERSION } from './data/changelog';
+import { useI18n } from './i18n';
 
 const MergePdfModule = lazy(() =>
   import('./modules/MergePdfModule').then((m) => ({ default: m.MergePdfModule }))
@@ -61,6 +63,7 @@ const ComicStudio = lazy(() =>
 );
 
 function ModuleLoadingFallback({ label }: { label: string }) {
+  const { t } = useI18n();
   return (
     <div
       role="status"
@@ -68,7 +71,9 @@ function ModuleLoadingFallback({ label }: { label: string }) {
       className="flex-1 min-h-0 h-full flex flex-col items-center justify-center gap-3 p-6 text-ui-ink-muted"
     >
       <Loader2 className="w-6 h-6 animate-spin text-ui-accent-text" />
-      <p className="text-xs font-semibold">Chargement de {label}…</p>
+      <p className="text-xs font-semibold">
+        {t(`Chargement de ${label}…`, `Loading ${label}…`)}
+      </p>
     </div>
   );
 }
@@ -85,84 +90,94 @@ interface NavGroup {
   items: NavItem[];
 }
 
-const NAV_GROUPS: NavGroup[] = [
-  {
-    title: 'PDF',
-    items: [
-      {
-        id: 'merge-pdf',
-        label: 'Fusionner des PDF',
-        subtitle: 'Assembler plusieurs PDF',
-        icon: Files,
-      },
-      {
-        id: 'organize-pdf',
-        label: 'Organiser / Découper PDF',
-        subtitle: 'Pivoter, supprimer, extraire',
-        icon: Scissors,
-      },
-      {
-        id: 'pdf-stamp',
-        label: 'Numérotation & Filigrane',
-        subtitle: 'Folios reliure & tampon PDF',
-        icon: Stamp,
-      },
-      {
-        id: 'metadata-editor',
-        label: 'Métadonnées PDF & CBZ',
-        subtitle: 'Propriétés & ComicInfo.xml',
-        icon: Tag,
-      },
-    ],
-  },
-  {
-    title: 'Images & Contrôle',
-    items: [
-      {
-        id: 'images-to-pdf',
-        label: 'Images → PDF',
-        subtitle: 'A4, A5, Comic US ou adapté',
-        icon: ImageIcon,
-      },
-      {
-        id: 'pdf-to-images',
-        label: 'PDF → Images / CBZ',
-        subtitle: 'PNG, JPG, WebP, ZIP ou BD',
-        icon: FileImage,
-      },
-      {
-        id: 'image-optimizer',
-        label: 'Optimiseur d’images',
-        subtitle: 'Convertir & alléger par lot',
-        icon: Zap,
-      },
-      {
-        id: 'visual-compare',
-        label: 'Comparateur Avant / Après',
-        subtitle: 'Rideau, fondu & différences',
-        icon: SlidersHorizontal,
-      },
-    ],
-  },
-  {
-    title: 'BD & Comics',
-    items: [
-      {
-        id: 'comic-studio',
-        label: 'Studio BD & Comics',
-        subtitle: 'Organiser, Flipbook 3D, Livret A5',
-        icon: BookOpen,
-      },
-    ],
-  },
-];
-
 export default function App() {
+  const { locale, toggleLocale, t } = useI18n();
   const [activeTool, setActiveTool] = useState<ToolId>('home');
   const [mountedTools, setMountedTools] = useState<Set<ToolId>>(() => new Set<ToolId>());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutTab, setAboutTab] = useState<AboutTab>('about');
   const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const openAbout = useCallback((tab: AboutTab = 'about') => {
+    setAboutTab(tab);
+    setAboutOpen(true);
+  }, []);
+
+  const navGroups = useMemo<NavGroup[]>(
+    () => [
+      {
+        title: 'PDF',
+        items: [
+          {
+            id: 'merge-pdf',
+            label: t('Fusionner des PDF', 'Merge PDFs'),
+            subtitle: t('Assembler plusieurs PDF', 'Combine multiple PDFs'),
+            icon: Files,
+          },
+          {
+            id: 'organize-pdf',
+            label: t('Organiser / Découper PDF', 'Organize / Split PDF'),
+            subtitle: t('Pivoter, supprimer, extraire', 'Rotate, delete, extract'),
+            icon: Scissors,
+          },
+          {
+            id: 'pdf-stamp',
+            label: t('Numérotation & Filigrane', 'Numbers & Watermark'),
+            subtitle: t('Folios reliure & tampon PDF', 'Folios & PDF watermark'),
+            icon: Stamp,
+          },
+          {
+            id: 'metadata-editor',
+            label: t('Métadonnées PDF & CBZ', 'PDF & CBZ Metadata'),
+            subtitle: t('Propriétés & ComicInfo.xml', 'Properties & ComicInfo.xml'),
+            icon: Tag,
+          },
+        ],
+      },
+      {
+        title: t('Images & Contrôle', 'Images & Inspection'),
+        items: [
+          {
+            id: 'images-to-pdf',
+            label: 'Images → PDF',
+            subtitle: t('A4, A5, Comic US ou adapté', 'A4, A5, US Comic or fitted'),
+            icon: ImageIcon,
+          },
+          {
+            id: 'pdf-to-images',
+            label: 'PDF → Images / CBZ',
+            subtitle: t('PNG, JPG, WebP, ZIP ou BD', 'PNG, JPG, WebP, ZIP or CBZ'),
+            icon: FileImage,
+          },
+          {
+            id: 'image-optimizer',
+            label: t('Optimiseur d’images', 'Image Optimizer'),
+            subtitle: t('Convertir & alléger par lot', 'Batch convert & compress'),
+            icon: Zap,
+          },
+          {
+            id: 'visual-compare',
+            label: t('Comparateur Avant / Après', 'Before / After Compare'),
+            subtitle: t('Rideau, fondu & différences', 'Curtain, blend & pixel diff'),
+            icon: SlidersHorizontal,
+          },
+        ],
+      },
+      {
+        title: t('BD & Comics', 'Comics & Manga'),
+        items: [
+          {
+            id: 'comic-studio',
+            label: t('Studio BD & Comics', 'Comic Studio'),
+            subtitle: t('Organiser, Flipbook 3D, Livret A5', 'Organize, 3D Flipbook, A5 Booklet'),
+            icon: BookOpen,
+          },
+        ],
+      },
+    ],
+    [t]
+  );
 
   const selectTool = useCallback((tool: ToolId) => {
     if (tool !== 'home') {
@@ -427,7 +442,7 @@ export default function App() {
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <Search className="w-3.5 h-3.5 shrink-0" />
-            {!collapsed && <span className="truncate font-medium">Rechercher…</span>}
+            {!collapsed && <span className="truncate font-medium">{t('Rechercher…', 'Search…')}</span>}
           </span>
           {!collapsed && (
             <kbd className="px-1.5 py-0.5 rounded border border-ui-border-strong bg-ui-surface font-mono-num text-[10px] font-bold text-ui-ink-muted shrink-0">
@@ -438,7 +453,7 @@ export default function App() {
 
         <button
           type="button"
-          title={collapsed ? 'Accueil — Tous les outils' : undefined}
+          title={collapsed ? t('Accueil — Tous les outils', 'Home — All tools') : undefined}
           onClick={() => {
             selectTool('home');
             setMobileMenuOpen(false);
@@ -461,10 +476,10 @@ export default function App() {
               activeTool === 'home' ? 'text-ui-accent-text' : 'text-ui-ink-muted'
             }`}
           />
-          {!collapsed && <span className="text-[13px] font-bold truncate">Accueil</span>}
+          {!collapsed && <span className="text-[13px] font-bold truncate">{t('Accueil', 'Home')}</span>}
         </button>
 
-        {NAV_GROUPS.map((group) => (
+        {navGroups.map((group) => (
           <div key={group.title} className="space-y-0.5">
             {collapsed ? (
               <div className="my-1 mx-1 border-t border-ui-border" />
@@ -548,38 +563,61 @@ export default function App() {
         />
 
         {collapsed ? (
-          <button
-            type="button"
-            onClick={() => setAboutOpen(true)}
-            title={`À propos & Versions (v${APP_VERSION}) — 100 % local`}
-            aria-label="À propos, versions et contact"
-            className="w-full rounded-xl flex items-center justify-center min-w-[40px] min-h-[38px] text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer"
-          >
-            <Info className="w-4 h-4" />
-          </button>
+          <div className="flex flex-col items-center gap-1 w-full">
+            <button
+              type="button"
+              onClick={toggleLocale}
+              title={locale === 'fr' ? 'Switch to English (EN)' : 'Passer en Français (FR)'}
+              aria-label={locale === 'fr' ? 'Switch to English' : 'Passer en Français'}
+              className="w-full rounded-xl flex items-center justify-center min-w-[40px] min-h-[34px] text-[10px] font-mono-num font-bold text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer"
+            >
+              {locale.toUpperCase()}
+            </button>
+            <button
+              type="button"
+              onClick={() => openAbout('about')}
+              title={`${t('À propos & Versions', 'About & Releases')} (v${APP_VERSION})`}
+              aria-label={t('À propos, versions et contact', 'About, releases and contact')}
+              className="w-full rounded-xl flex items-center justify-center min-w-[40px] min-h-[34px] text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+          </div>
         ) : (
-          <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
+          <div className="flex items-center justify-between gap-1.5 px-1 pt-0.5">
             <span
-              title="100 % local dans votre navigateur"
+              title={t('100 % local dans votre navigateur', '100% local in your browser')}
               className="inline-flex items-center gap-1.5 text-[11px] text-ui-ink-muted min-w-0"
             >
               <Lock className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span className="truncate">100 % local</span>
+              <span className="truncate">{t('100 % local', '100% local')}</span>
             </span>
 
-            <button
-              type="button"
-              onClick={() => {
-                setAboutOpen(true);
-                setMobileMenuOpen(false);
-              }}
-              title="À propos, versions et contact"
-              aria-label="À propos, versions et contact"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer shrink-0"
-            >
-              <Info className="w-3.5 h-3.5" />
-              <span className="font-mono-num">v{APP_VERSION}</span>
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={toggleLocale}
+                title={locale === 'fr' ? 'Switch to English (EN)' : 'Passer en Français (FR)'}
+                aria-label={locale === 'fr' ? 'Switch to English' : 'Passer en Français'}
+                className="px-1.5 py-1 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-[10px] font-mono-num font-bold text-ui-ink-muted hover:text-ui-ink transition-colors cursor-pointer"
+              >
+                {locale.toUpperCase()}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  openAbout('about');
+                  setMobileMenuOpen(false);
+                }}
+                title={t('À propos, versions et contact', 'About, releases and contact')}
+                aria-label={t('À propos, versions et contact', 'About, releases and contact')}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer shrink-0"
+              >
+                <Info className="w-3.5 h-3.5" />
+                <span className="font-mono-num">v{APP_VERSION}</span>
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -797,7 +835,11 @@ export default function App() {
       </main>
 
       {/* Fenêtre À propos / Versions / Contact */}
-      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      <AboutModal
+        open={aboutOpen}
+        initialTab={aboutTab}
+        onClose={() => setAboutOpen(false)}
+      />
 
       {/* Palette de commandes rapide ⌘K / Ctrl+K */}
       <CommandPalette
@@ -810,11 +852,11 @@ export default function App() {
         onThemeChange={setTheme}
         onStyleChange={setUiStyle}
         onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
-        onOpenAbout={() => setAboutOpen(true)}
+        onOpenAbout={() => openAbout('about')}
       />
 
-      {/* Notification de mise à jour PWA (mode prompt, report 24 h) */}
-      <PwaUpdateBanner />
+      {/* Notification de mise à jour PWA (mode prompt, report 24 h + toast post-MAJ) */}
+      <PwaUpdateBanner onOpenChangelog={() => openAbout('changelog')} />
 
       {/* Notifications discrètes avec action Annuler */}
       {toasts.length > 0 && (

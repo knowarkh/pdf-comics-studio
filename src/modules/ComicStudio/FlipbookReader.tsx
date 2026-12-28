@@ -444,15 +444,19 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
             {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            title="Plein écran immersif (F)"
-            aria-label="Plein écran"
-            className="hidden sm:inline-flex p-1.5 rounded-lg border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer"
-          >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
+          {typeof document !== 'undefined' &&
+            Boolean(document.fullscreenEnabled) &&
+            !window.matchMedia('(display-mode: standalone)').matches && (
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                title="Plein écran immersif (F)"
+                aria-label="Plein écran"
+                className="hidden sm:inline-flex p-1.5 rounded-lg border border-ui-border-strong bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink cursor-pointer"
+              >
+                {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              </button>
+            )}
         </div>
       </div>
 

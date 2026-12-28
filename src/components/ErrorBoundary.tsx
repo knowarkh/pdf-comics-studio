@@ -44,6 +44,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
 
     const { scopeLabel, fullScreen = false } = this.props;
+    const isEn = typeof document !== 'undefined' && document.documentElement.lang === 'en';
 
     return (
       <div
@@ -59,11 +60,18 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             </div>
             <div className="min-w-0 space-y-1">
               <h2 className="font-display font-bold text-base text-ui-ink">
-                {scopeLabel ? `Erreur dans « ${scopeLabel} »` : 'Une erreur inattendue est survenue'}
+                {scopeLabel
+                  ? isEn
+                    ? `Error in “${scopeLabel}”`
+                    : `Erreur dans « ${scopeLabel} »`
+                  : isEn
+                    ? 'An unexpected error occurred'
+                    : 'Une erreur inattendue est survenue'}
               </h2>
               <p className="text-xs text-ui-ink-muted leading-relaxed">
-                Vos autres outils et fichiers ouverts dans le navigateur restent intacts. Vous pouvez réinitialiser{' '}
-                {scopeLabel ? 'ce module' : "l'affichage"} pour continuer.
+                {isEn
+                  ? 'Your other open tools and files remain intact. You can reset this view to continue.'
+                  : `Vos autres outils et fichiers ouverts dans le navigateur restent intacts. Vous pouvez réinitialiser ${scopeLabel ? 'ce module' : "l'affichage"} pour continuer.`}
               </p>
             </div>
           </div>
@@ -81,7 +89,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl ui-btn-primary text-xs font-bold cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              {scopeLabel ? 'Réinitialiser le module' : 'Réessayer'}
+              {scopeLabel
+                ? isEn
+                  ? 'Reset module'
+                  : 'Réinitialiser le module'
+                : isEn
+                  ? 'Try again'
+                  : 'Réessayer'}
             </button>
 
             {fullScreen && (
@@ -90,7 +104,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 onClick={() => window.location.reload()}
                 className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-ui-border bg-ui-surface-hover text-xs font-semibold text-ui-ink hover:opacity-90 cursor-pointer"
               >
-                Recharger la page
+                {isEn ? 'Reload page' : 'Recharger la page'}
               </button>
             )}
           </div>

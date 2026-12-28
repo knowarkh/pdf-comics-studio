@@ -3,6 +3,8 @@ import type { FormEvent } from 'react';
 import {
   Bug,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Coffee,
   ExternalLink,
   History,
@@ -16,46 +18,58 @@ import {
 import { APP_LINKS, FEATURE_FLAGS, WEB3FORMS_CONFIG } from '../config/featureFlags';
 import { APP_CHANGELOG, APP_VERSION, getReleaseChannel } from '../data/changelog';
 import type { ChangelogChangeType } from '../data/changelog';
+import { useI18n } from '../i18n';
 import { BrandLogo } from './BrandLogo';
+
+export type AboutTab = 'about' | 'changelog' | 'contact';
 
 interface AboutModalProps {
   open: boolean;
+  initialTab?: AboutTab;
   onClose: () => void;
 }
 
-type AboutTab = 'about' | 'changelog' | 'contact';
-
-const CHANGE_BADGE: Record<ChangelogChangeType, { label: string; className: string }> = {
+const CHANGE_BADGE: Record<
+  ChangelogChangeType,
+  { fr: string; en: string; className: string }
+> = {
   feat: {
-    label: 'Nouveau',
+    fr: 'Nouveau',
+    en: 'New',
     className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
   },
   fix: {
-    label: 'Correctif',
+    fr: 'Correctif',
+    en: 'Fix',
     className: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
   },
   perf: {
-    label: 'Perf',
+    fr: 'Perf',
+    en: 'Perf',
     className: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
   },
   docs: {
-    label: 'Socle',
+    fr: 'Socle',
+    en: 'Docs',
     className: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
   },
 };
 
-const SHORTCUTS = [
-  { keys: '⌘K / Ctrl+K', desc: 'Ouvrir la palette rapide (outils, thèmes, actions)' },
-  { keys: '← / →', desc: 'Tourner les pages dans le Flipbook 3D' },
-  { keys: 'F', desc: 'Basculer le mode plein écran du lecteur BD' },
-  { keys: 'Échap', desc: 'Fermer un aperçu, un tiroir ou cette fenêtre' },
-  { keys: 'Molette', desc: 'Zoomer dans la loupe du lecteur BD' },
-];
-
 const COOLDOWN_STORAGE_KEY = 'pdf-comics-contact-last-sent';
 
-export function AboutModal({ open, onClose }: AboutModalProps) {
-  const [activeTab, setActiveTab] = useState<AboutTab>('about');
+function getTechnicalContext(locale: string): string {
+  const isPwa =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+  const viewport =
+    typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : 'unknown';
+  return `v${APP_VERSION} | lang=${locale} | viewport=${viewport} | mode=${isPwa ? 'PWA' : 'Browser'}`;
+}
+
+export function AboutModal({ open, initialTab = 'about', onClose }: AboutModalProps) {
+  const { locale, t } = useI18n();
+  const [selectedTab, setSelectedTab] = useState<AboutTab | null>(null);
+  const [showFullHistory, setShowFullHistory] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -67,12 +81,16 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
   } | null>(null);
 
   const openedAtRef = useRef<number>(0);
+  const activeTab = selectedTab ?? initialTab;
 
   useEffect(() => {
     if (!open) return;
     openedAtRef.current = Date.now();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        setSelectedTab(null);
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -80,37 +98,75 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
 
   if (!open) return null;
 
+  const handleClose = () => {
+    setSelectedTab(null);
+    onClose();
+  };
+
   const channel = getReleaseChannel(APP_VERSION);
   const contactConfigured = Boolean(WEB3FORMS_CONFIG.accessKey);
+  const visibleChangelog = showFullHistory ? APP_CHANGELOG : APP_CHANGELOG.slice(0, 1);
+
+  const shortcuts = [
+    {
+      keys: '⌘K / Ctrl+K',
+      desc: t(
+        'Ouvrir la palette rapide (outils, thèmes, langue)',
+        'Open quick command palette (tools, themes, language)'
+      ),
+    },
+    {
+      keys: '← / →',
+      desc: t('Tourner les pages dans le Flipbook 3D', 'Turn pages in the 3D Flipbook'),
+    },
+    {
+      keys: 'F',
+      desc: t('Basculer le mode plein écran du lecteur BD', 'Toggle Comic Reader fullscreen'),
+    },
+    {
+      keys: t('Échap', 'Esc'),
+      desc: t('Fermer un aperçu, un tiroir ou cette fenêtre', 'Close a preview, drawer, or dialog'),
+    },
+    {
+      keys: t('Molette', 'Wheel'),
+      desc: t('Zoomer dans la loupe du lecteur BD', 'Zoom inside the Comic Reader magnifier'),
+    },
+  ];
 
   const handleContactSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitStatus(null);
 
-    // Honeypot anti-bot
     if (honeypot.trim().length > 0) {
-      setSubmitStatus({ type: 'success', text: 'Merci, votre message a bien été transmis.' });
-      return;
-    }
-
-    // Time-trap minimal (3,5 s)
-    if (Date.now() - openedAtRef.current < WEB3FORMS_CONFIG.minFillTimeMs) {
       setSubmitStatus({
-        type: 'error',
-        text: 'Veuillez patienter quelques secondes avant d’envoyer votre message.',
+        type: 'success',
+        text: t('Merci, votre message a bien été transmis.', 'Thank you, your message was sent.'),
       });
       return;
     }
 
-    // Cooldown 60 s
+    if (Date.now() - openedAtRef.current < WEB3FORMS_CONFIG.minFillTimeMs) {
+      setSubmitStatus({
+        type: 'error',
+        text: t(
+          'Veuillez patienter quelques secondes avant d’envoyer votre message.',
+          'Please wait a few seconds before sending your message.'
+        ),
+      });
+      return;
+    }
+
     try {
-      const lastSent = Number(localStorage.getItem(COOLDOWN_STORAGE_KEY) || '0');
+      const lastSent = Number(sessionStorage.getItem(COOLDOWN_STORAGE_KEY) || '0');
       const remainingMs = WEB3FORMS_CONFIG.cooldownMs - (Date.now() - lastSent);
       if (lastSent > 0 && remainingMs > 0) {
         const secs = Math.ceil(remainingMs / 1000);
         setSubmitStatus({
           type: 'error',
-          text: `Merci de patienter ${secs} s avant un nouvel envoi.`,
+          text: t(
+            `Merci de patienter ${secs} s avant un nouvel envoi.`,
+            `Please wait ${secs}s before sending another message.`
+          ),
         });
         return;
       }
@@ -121,7 +177,10 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
     if (!contactConfigured) {
       setSubmitStatus({
         type: 'error',
-        text: 'Le formulaire de contact n’est pas activé dans cet environnement local.',
+        text: t(
+          'Le formulaire de contact n’est pas activé dans cet environnement local.',
+          'The contact form is not enabled in this local environment.'
+        ),
       });
       return;
     }
@@ -130,7 +189,10 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
     if (trimmedMsg.length < 10) {
       setSubmitStatus({
         type: 'error',
-        text: 'Votre message doit contenir au moins 10 caractères.',
+        text: t(
+          'Votre message doit contenir au moins 10 caractères.',
+          'Your message must be at least 10 characters long.'
+        ),
       });
       return;
     }
@@ -146,10 +208,10 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
         body: JSON.stringify({
           access_key: WEB3FORMS_CONFIG.accessKey,
           subject: WEB3FORMS_CONFIG.subject,
-          from_name: name.trim() || 'Utilisateur PDF & Comics Studio',
+          from_name: name.trim() || 'PDF & Comics Studio User',
           email: email.trim() || undefined,
           message: trimmedMsg,
-          app_version: `v${APP_VERSION}`,
+          technical_context: getTechnicalContext(locale),
         }),
       });
 
@@ -162,11 +224,11 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
         Boolean((payload as { success: unknown }).success);
 
       if (!ok) {
-        throw new Error('Réponse invalide du service de contact.');
+        throw new Error('Invalid contact service response.');
       }
 
       try {
-        localStorage.setItem(COOLDOWN_STORAGE_KEY, String(Date.now()));
+        sessionStorage.setItem(COOLDOWN_STORAGE_KEY, String(Date.now()));
       } catch {
         // ignore storage errors
       }
@@ -176,12 +238,18 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
       setMessage('');
       setSubmitStatus({
         type: 'success',
-        text: 'Message envoyé avec succès. Merci pour votre retour !',
+        text: t(
+          'Message envoyé avec succès. Merci pour votre retour !',
+          'Message sent successfully. Thank you for your feedback!'
+        ),
       });
     } catch {
       setSubmitStatus({
         type: 'error',
-        text: 'Impossible d’envoyer le message pour le moment. Réessayez plus tard.',
+        text: t(
+          'Impossible d’envoyer le message pour le moment. Réessayez plus tard.',
+          'Unable to send the message right now. Please try again later.'
+        ),
       });
     } finally {
       setSubmitting(false);
@@ -193,7 +261,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="about-modal-title"
-      onClick={onClose}
+      onClick={handleClose}
       className="no-print fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 safe-pt safe-pb"
     >
       <div
@@ -217,15 +285,18 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 </span>
               </div>
               <p className="text-xs text-ui-ink-muted truncate mt-0.5">
-                Boîte à outils PDF, images &amp; BD 100 % locale
+                {t(
+                  'Boîte à outils PDF, images & BD 100 % locale',
+                  '100% local PDF, image & comic toolbox'
+                )}
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Fermer la fenêtre À propos"
+            onClick={handleClose}
+            aria-label={t('Fermer la fenêtre À propos', 'Close About dialog')}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
@@ -236,7 +307,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
         <div className="px-4 pt-3 border-b border-ui-border flex items-center gap-1 shrink-0 overflow-x-auto">
           <button
             type="button"
-            onClick={() => setActiveTab('about')}
+            onClick={() => setSelectedTab('about')}
             className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] text-xs font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'about'
                 ? 'border-ui-accent text-ui-accent-text'
@@ -244,12 +315,12 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
             }`}
           >
             <Info className="w-4 h-4" />
-            À propos &amp; Guide
+            {t('À propos & Guide', 'About & Guide')}
           </button>
 
           <button
             type="button"
-            onClick={() => setActiveTab('changelog')}
+            onClick={() => setSelectedTab('changelog')}
             className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] text-xs font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'changelog'
                 ? 'border-ui-accent text-ui-accent-text'
@@ -257,13 +328,13 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
             }`}
           >
             <History className="w-4 h-4" />
-            Versions ({APP_CHANGELOG.length})
+            {t('Versions', 'Releases')} ({APP_CHANGELOG.length})
           </button>
 
           {FEATURE_FLAGS.contactForm && (
             <button
               type="button"
-              onClick={() => setActiveTab('contact')}
+              onClick={() => setSelectedTab('contact')}
               className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] text-xs font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'contact'
                   ? 'border-ui-accent text-ui-accent-text'
@@ -271,7 +342,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
               }`}
             >
               <Mail className="w-4 h-4" />
-              Contact
+              {t('Contact', 'Contact')}
             </button>
           )}
         </div>
@@ -283,19 +354,23 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex items-start gap-3">
                 <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <div className="text-xs leading-relaxed text-ui-ink">
-                  <strong className="font-bold">Confidentialité totale :</strong> tous vos PDF,
-                  images et planches BD sont traités localement dans votre navigateur. Aucun
-                  fichier n’est envoyé sur un serveur externe.
+                  <strong className="font-bold">
+                    {t('Confidentialité totale :', 'Full privacy:')}
+                  </strong>{' '}
+                  {t(
+                    'tous vos PDF, images et planches BD sont traités localement dans votre navigateur. Aucun fichier n’est envoyé sur un serveur externe.',
+                    'all your PDFs, images, and comic pages are processed locally in your browser. No file is ever uploaded to a remote server.'
+                  )}
                 </div>
               </div>
 
               <div className="space-y-2.5">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-ui-ink-muted flex items-center gap-2">
                   <Keyboard className="w-3.5 h-3.5" />
-                  Raccourcis utiles
+                  {t('Raccourcis utiles', 'Useful shortcuts')}
                 </h3>
                 <div className="rounded-xl border border-ui-border bg-ui-surface-muted divide-y divide-ui-border">
-                  {SHORTCUTS.map((item) => (
+                  {shortcuts.map((item) => (
                     <div
                       key={item.keys}
                       className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
@@ -319,7 +394,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                       className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-xs font-bold text-ui-ink transition-colors"
                     >
                       <Bug className="w-4 h-4 text-ui-accent-text" />
-                      Signaler un bug / Idée
+                      {t('Signaler un bug / Idée', 'Report a bug / Idea')}
                       <ExternalLink className="w-3.5 h-3.5 text-ui-ink-muted" />
                     </a>
                   )}
@@ -332,7 +407,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                       className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-xs font-bold text-ui-ink transition-colors"
                     >
                       <Coffee className="w-4 h-4 text-ui-accent-text" />
-                      Soutenir ArkhWorks
+                      {t('Soutenir ArkhWorks', 'Support ArkhWorks')}
                       <ExternalLink className="w-3.5 h-3.5 text-ui-ink-muted" />
                     </a>
                   )}
@@ -340,14 +415,17 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
               )}
 
               <p className="text-[11px] text-ui-ink-muted pt-2 border-t border-ui-border">
-                © 2026 ArkhWorks — Tous droits réservés.
+                {t(
+                  '© 2026 ArkhWorks — Tous droits réservés.',
+                  '© 2026 ArkhWorks — All rights reserved.'
+                )}
               </p>
             </>
           )}
 
           {activeTab === 'changelog' && (
             <div className="space-y-4">
-              {APP_CHANGELOG.map((entry) => (
+              {visibleChangelog.map((entry) => (
                 <article
                   key={entry.version}
                   className="rounded-xl border border-ui-border bg-ui-surface-muted p-4 space-y-3"
@@ -357,7 +435,9 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                       <span className="font-mono-num font-bold text-xs px-2 py-0.5 rounded-md bg-ui-accent-soft text-ui-accent-text">
                         v{entry.version}
                       </span>
-                      <h3 className="font-display font-bold text-sm text-ui-ink">{entry.title}</h3>
+                      <h3 className="font-display font-bold text-sm text-ui-ink">
+                        {entry.title[locale]}
+                      </h3>
                     </div>
                     <time className="text-[11px] font-mono-num text-ui-ink-muted">
                       {entry.date}
@@ -372,27 +452,52 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                           <span
                             className={`px-1.5 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wide shrink-0 mt-0.5 ${badge.className}`}
                           >
-                            {badge.label}
+                            {badge[locale]}
                           </span>
-                          <span className="text-ui-ink">{item.text}</span>
+                          <span className="text-ui-ink">{item.text[locale]}</span>
                         </li>
                       );
                     })}
                   </ul>
                 </article>
               ))}
+
+              {APP_CHANGELOG.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setShowFullHistory((v) => !v)}
+                  className="w-full py-2.5 min-h-[40px] rounded-xl border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-xs font-semibold text-ui-ink-muted hover:text-ui-ink inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  {showFullHistory ? (
+                    <>
+                      <ChevronUp className="w-4 h-4" />
+                      {t('Masquer l’historique', 'Hide full history')}
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="w-4 h-4" />
+                      {t(
+                        `Afficher l’historique complet (${APP_CHANGELOG.length} versions)`,
+                        `Show full history (${APP_CHANGELOG.length} releases)`
+                      )}
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           )}
 
           {activeTab === 'contact' && FEATURE_FLAGS.contactForm && (
             <form onSubmit={(e) => void handleContactSubmit(e)} className="space-y-3.5">
               <p className="text-xs text-ui-ink-muted leading-relaxed">
-                Une question, un retour ou un bug ? Envoyez un message privé à l’équipe ArkhWorks.
+                {t(
+                  'Une question, un retour ou un bug ? Envoyez un message privé à l’équipe ArkhWorks (contexte technique joint automatiquement).',
+                  'Have a question, feedback, or bug? Send a private message to the ArkhWorks team (technical context attached automatically).'
+                )}
               </p>
 
-              {/* Champ honeypot anti-spam invisible */}
               <div className="hidden" aria-hidden="true">
-                <label htmlFor="contact-website">Ne pas remplir</label>
+                <label htmlFor="contact-website">Do not fill</label>
                 <input
                   id="contact-website"
                   type="text"
@@ -405,7 +510,9 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-ui-ink">Nom ou pseudo (optionnel)</span>
+                  <span className="text-xs font-semibold text-ui-ink">
+                    {t('Nom ou pseudo (optionnel)', 'Name or handle (optional)')}
+                  </span>
                   <input
                     type="text"
                     maxLength={80}
@@ -417,20 +524,24 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-ui-ink">E-mail de réponse (optionnel)</span>
+                  <span className="text-xs font-semibold text-ui-ink">
+                    {t('E-mail de réponse (optionnel)', 'Reply email (optional)')}
+                  </span>
                   <input
                     type="email"
                     maxLength={120}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="vous@exemple.fr"
+                    placeholder={t('vous@exemple.fr', 'you@example.com')}
                     className="w-full px-3 py-2.5 min-h-[44px] rounded-xl border border-ui-border bg-ui-surface-muted text-xs text-ui-ink focus:outline-none focus:border-ui-accent"
                   />
                 </label>
               </div>
 
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ui-ink">Message *</span>
+                <span className="text-xs font-semibold text-ui-ink">
+                  {t('Message *', 'Message *')}
+                </span>
                 <textarea
                   required
                   minLength={10}
@@ -438,15 +549,22 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                   rows={4}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Décrivez votre retour ou suggestion..."
+                  placeholder={t(
+                    'Décrivez votre retour ou suggestion...',
+                    'Describe your feedback or suggestion...'
+                  )}
                   className="w-full px-3 py-2.5 rounded-xl border border-ui-border bg-ui-surface-muted text-xs text-ui-ink focus:outline-none focus:border-ui-accent resize-y"
                 />
               </label>
 
               {!contactConfigured && (
                 <p className="text-[11px] text-ui-ink-muted bg-ui-surface-muted border border-ui-border rounded-xl px-3 py-2">
-                  Mode local : définissez <code className="font-mono-num">VITE_WEB3FORMS_ACCESS_KEY</code>{' '}
-                  dans <code className="font-mono-num">.env.local</code> pour activer l’envoi.
+                  {t('Mode local : définissez ', 'Local mode: set ')}
+                  <code className="font-mono-num">VITE_WEB3FORMS_ACCESS_KEY</code>
+                  {t(
+                    ' dans .env.local pour activer l’envoi.',
+                    ' in .env.local to enable submissions.'
+                  )}
                 </p>
               )}
 
@@ -471,7 +589,9 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                   className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl ui-btn-primary text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send className="w-4 h-4" />
-                  {submitting ? 'Envoi en cours…' : 'Envoyer le message'}
+                  {submitting
+                    ? t('Envoi en cours…', 'Sending…')
+                    : t('Envoyer le message', 'Send message')}
                 </button>
               </div>
             </form>
