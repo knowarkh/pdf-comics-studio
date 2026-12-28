@@ -15,7 +15,7 @@ export interface ChangelogEntry {
   changes: ChangelogItem[];
 }
 
-export const APP_VERSION = '0.1.0-alpha.1';
+export const APP_VERSION = '0.2.0-beta.1';
 
 /**
  * Déduit automatiquement le canal de publication à partir du numéro SemVer.
@@ -33,6 +33,30 @@ export function getReleaseChannel(version: string): ReleaseChannel {
  * Classé de la version la plus récente à la plus ancienne.
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.2.0-beta.1',
+    date: '2026-12-28',
+    channel: getReleaseChannel('0.2.0-beta.1'),
+    title: 'Bêta — Hub Accueil, PWA hors-ligne & Sécurité',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Nouvel écran d’accueil avec dépôt intelligent (.pdf, .cbz, images), palette rapide ⌘K / Ctrl+K et espace À propos / Versions / Contact.',
+      },
+      {
+        type: 'feat',
+        text: 'PWA complète hors-ligne (mode prompt avec report 24 h), polices 100 % auto-hébergées (0 requête tierce) et SEO complet.',
+      },
+      {
+        type: 'perf',
+        text: 'Code-splitting React.lazy des 9 modules (-76 % sur le bundle initial) et ErrorBoundary global + par module.',
+      },
+      {
+        type: 'fix',
+        text: 'Durcissement CSP/HSTS, plafonds décompressés CBZ/XML, fermeture PDF garantie en try/finally et suite de tests unitaires Vitest.',
+      },
+    ],
+  },
   {
     version: '0.1.0-alpha.1',
     date: '2026-12-28',

@@ -16,6 +16,13 @@ import type { NotifyFn } from '../types';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import {
+  EMPTY_COMIC_INFO,
+  buildComicInfoXml,
+  parseComicInfoXml,
+  sanitizeArchivePath,
+} from '../utils/comicInfoXml';
+import type { ComicInfoForm } from '../utils/comicInfoXml';
+import {
   IMAGE_EXT_REGEX,
   downloadBlob,
   formatBytes,
@@ -44,26 +51,6 @@ interface PdfMetadataForm {
   producer: string;
 }
 
-interface ComicInfoForm {
-  title: string;
-  series: string;
-  number: string;
-  volume: string;
-  count: string;
-  writer: string;
-  penciller: string;
-  colorist: string;
-  publisher: string;
-  year: string;
-  languageISO: string;
-  genre: string;
-  manga: 'Unknown' | 'No' | 'Yes' | 'YesAndRightToLeft';
-  ageRating: string;
-  web: string;
-  summary: string;
-  pageCount: number;
-}
-
 const EMPTY_PDF_META: PdfMetadataForm = {
   title: '',
   author: '',
@@ -73,125 +60,10 @@ const EMPTY_PDF_META: PdfMetadataForm = {
   producer: '',
 };
 
-const EMPTY_COMIC_INFO: ComicInfoForm = {
-  title: '',
-  series: '',
-  number: '',
-  volume: '',
-  count: '',
-  writer: '',
-  penciller: '',
-  colorist: '',
-  publisher: '',
-  year: '',
-  languageISO: 'fr',
-  genre: '',
-  manga: 'No',
-  ageRating: '',
-  web: '',
-  summary: '',
-  pageCount: 0,
-};
-
 const MAX_CBZ_ARCHIVE_BYTES = 450 * 1024 * 1024;
 const MAX_CBZ_ENTRIES = 600;
 const MAX_COMIC_INFO_XML_BYTES = 2 * 1024 * 1024;
 const MAX_COVER_IMAGE_BYTES = 30 * 1024 * 1024;
-
-function sanitizeArchivePath(rawPath: string): string | null {
-  const parts = rawPath
-    .replace(/\\/g, '/')
-    .split('/')
-    .map((seg) => seg.trim())
-    .filter((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
-  return parts.length > 0 ? parts.join('/') : null;
-}
-
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
-function buildComicInfoXml(form: ComicInfoForm): string {
-  const lines: string[] = [
-    '<?xml version="1.0" encoding="utf-8"?>',
-    '<ComicInfo xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
-  ];
-
-  const pushTag = (tag: string, value: string | number) => {
-    const str = String(value).trim();
-    if (!str) return;
-    lines.push(`  <${tag}>${escapeXml(str)}</${tag}>`);
-  };
-
-  pushTag('Title', form.title);
-  pushTag('Series', form.series);
-  pushTag('Number', form.number);
-  pushTag('Count', form.count);
-  pushTag('Volume', form.volume);
-  pushTag('Summary', form.summary);
-  pushTag('Year', form.year);
-  pushTag('Writer', form.writer);
-  pushTag('Penciller', form.penciller);
-  pushTag('Colorist', form.colorist);
-  pushTag('Publisher', form.publisher);
-  pushTag('Genre', form.genre);
-  pushTag('Web', form.web);
-  if (form.pageCount > 0) {
-    pushTag('PageCount', form.pageCount);
-  }
-  pushTag('LanguageISO', form.languageISO);
-  if (form.manga !== 'Unknown') {
-    pushTag('Manga', form.manga);
-  }
-  pushTag('AgeRating', form.ageRating);
-
-  lines.push('</ComicInfo>');
-  return lines.join('\n');
-}
-
-function parseComicInfoXml(xmlText: string, detectedPages: number): ComicInfoForm {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(xmlText, 'application/xml');
-  if (doc.querySelector('parsererror')) {
-    return { ...EMPTY_COMIC_INFO, pageCount: detectedPages };
-  }
-
-  const getTag = (name: string): string => {
-    const el = doc.getElementsByTagName(name)[0];
-    return el?.textContent?.trim() ?? '';
-  };
-
-  const rawManga = getTag('Manga');
-  const manga: ComicInfoForm['manga'] =
-    rawManga === 'Yes' || rawManga === 'YesAndRightToLeft' || rawManga === 'No'
-      ? rawManga
-      : 'Unknown';
-
-  return {
-    title: getTag('Title'),
-    series: getTag('Series'),
-    number: getTag('Number'),
-    volume: getTag('Volume'),
-    count: getTag('Count'),
-    writer: getTag('Writer'),
-    penciller: getTag('Penciller'),
-    colorist: getTag('Colorist'),
-    publisher: getTag('Publisher'),
-    year: getTag('Year'),
-    languageISO: getTag('LanguageISO') || 'fr',
-    genre: getTag('Genre'),
-    manga,
-    ageRating: getTag('AgeRating'),
-    web: getTag('Web'),
-    summary: getTag('Summary'),
-    pageCount: detectedPages || Number(getTag('PageCount')) || 0,
-  };
-}
 
 export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
   const [sourceFile, setSourceFile] = useState<File | null>(null);

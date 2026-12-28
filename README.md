@@ -3,7 +3,7 @@
 > **Boîte à outils tout-en-un 100 % locale pour manipuler vos PDF et images, organiser, feuilleter en 3D et imprimer en livret A5 vos BD/Comics.**  
 > Traitement intégral dans le navigateur sans envoi de fichiers vers un serveur externe.
 
-[![Version](https://img.shields.io/badge/Version-0.1.0--alpha.1-emerald?style=flat-square)](package.json)
+[![Version](https://img.shields.io/badge/Version-0.2.0--beta.1-emerald?style=flat-square)](package.json)
 [![CI](https://github.com/knowarkh/pdf-comics-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/knowarkh/pdf-comics-studio/actions/workflows/ci.yml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![Stack](https://img.shields.io/badge/Stack-Vite%208%20%2B%20React%2019-black?style=flat-square)](#stack-technique)
@@ -68,7 +68,8 @@ Ouvrir `http://localhost:3000`.
 | `npm run dev` | Lance le serveur de développement local (port `3000`). |
 | `npm run build` | Compile le build de production dans `dist/`. |
 | `npm run preview` | Prévisualise le build de production localement. |
-| `npm run lint` | Contrôle la conformité du code (vérification TypeScript / ESLint). |
+| `npm run lint` | Contrôle la conformité ESLint. |
+| `npm test` | Exécute la suite de tests unitaires Vitest. |
 | `npx tsc --noEmit` | Vérifie le typage TypeScript strict. |
 
 ---
@@ -82,9 +83,9 @@ Ouvrir `http://localhost:3000`.
 
 ## Roadmap
 
-- [ ] **Alpha (`v0.1.0-alpha.1`)** — Nettoyage post-AI Studio (dépendances inutiles, `strict: true`, ESLint), ErrorBoundary et fondations propres.
-- [ ] **Bêta (`v0.2.0-beta.1`)** — Socle UX mobile/desktop (`safe-area`, WCAG AA, `prefers-reduced-motion`), PWA hors-ligne, espace À propos / Versions (`src/data/changelog.ts`) et contact Web3Forms.
-- [ ] **v1.0.0** — Audit pré-MEP, SEO complet (`sitemap.xml`, JSON-LD, `og:*`), déploiement `pdf-comics.arkhworks.com`, monitoring et référencement Hub.
+- [x] **Alpha (`v0.1.0-alpha.1`)** — Nettoyage post-AI Studio (dépendances inutiles, `strict: true`, ESLint), ErrorBoundary et fondations propres.
+- [x] **Bêta (`v0.2.0-beta.1`)** — Hub d'accueil & `⌘K`, socle UX mobile/desktop, PWA hors-ligne + polices auto-hébergées, changelog/contact, CSP/HSTS et tests Vitest.
+- [ ] **v1.0.0** — Audit pré-MEP Lighthouse, déploiement `pdf-comics.arkhworks.com`, monitoring Better Stack et référencement Hub.
 
 ---
 

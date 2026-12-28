@@ -1,14 +1,16 @@
 {
   "name": "pdf-comics-studio",
   "private": true,
-  "version": "0.1.0-alpha.1",
+  "version": "0.2.0-beta.1",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@fontsource/bricolage-grotesque": "^6.0.1",
@@ -17,6 +19,8 @@
     "@fontsource/jetbrains-mono": "^6.0.1",
     "@fontsource/plus-jakarta-sans": "^6.0.1",
     "@tailwindcss/vite": "^4.3.3",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "@vitejs/plugin-react": "^6.1.1",
     "jszip": "^3.10.2",
     "lucide-react": "^0.546.0",
@@ -38,6 +42,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
   }
 }
