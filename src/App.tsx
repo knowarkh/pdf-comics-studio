@@ -341,19 +341,28 @@ export default function App() {
       selectTool('comic-studio');
       notify(
         'success',
-        `${incomingPages.length} page${incomingPages.length > 1 ? 's' : ''} envoyée${incomingPages.length > 1 ? 's' : ''} dans le Studio BD.`
+        t(
+          `${incomingPages.length} page${incomingPages.length > 1 ? 's' : ''} envoyée${incomingPages.length > 1 ? 's' : ''} dans le Studio BD.`,
+          `${incomingPages.length} page${incomingPages.length > 1 ? 's' : ''} sent to Comic Studio.`
+        )
       );
     },
-    [notify, selectTool]
+    [notify, selectTool, t]
   );
 
   const handleSendMergedToOrganize = useCallback(
     (file: File) => {
       setIncomingPdfToOrganize({ file, token: Date.now() });
       selectTool('organize-pdf');
-      notify('success', `"${file.name}" ouvert dans Organiser / Découper PDF.`);
+      notify(
+        'success',
+        t(
+          `"${file.name}" ouvert dans Organiser / Découper PDF.`,
+          `"${file.name}" opened in Organize / Split PDF.`
+        )
+      );
     },
-    [notify, selectTool]
+    [notify, selectTool, t]
   );
 
   const handleSendOptimizedToImagesPdf = useCallback(
@@ -362,10 +371,13 @@ export default function App() {
       selectTool('images-to-pdf');
       notify(
         'success',
-        `${files.length} image${files.length > 1 ? 's' : ''} envoyée${files.length > 1 ? 's' : ''} dans Images → PDF.`
+        t(
+          `${files.length} image${files.length > 1 ? 's' : ''} envoyée${files.length > 1 ? 's' : ''} dans Images → PDF.`,
+          `${files.length} image${files.length > 1 ? 's' : ''} sent to Images → PDF.`
+        )
       );
     },
-    [notify, selectTool]
+    [notify, selectTool, t]
   );
 
   const renderSidebarContent = (collapsed: boolean, isMobileDrawer = false) => (
@@ -401,7 +413,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            aria-label="Fermer le menu"
+            aria-label={t('Fermer le menu', 'Close menu')}
             className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg text-ui-ink-muted hover:text-ui-ink cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -410,8 +422,16 @@ export default function App() {
           <button
             type="button"
             onClick={() => setSidebarCollapsed((v) => !v)}
-            title={collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'}
-            aria-label={collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'}
+            title={
+              collapsed
+                ? t('Déplier la barre latérale', 'Expand sidebar')
+                : t('Replier la barre latérale', 'Collapse sidebar')
+            }
+            aria-label={
+              collapsed
+                ? t('Déplier la barre latérale', 'Expand sidebar')
+                : t('Replier la barre latérale', 'Collapse sidebar')
+            }
             className="p-1.5 rounded-lg text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer shrink-0"
           >
             {collapsed ? (
@@ -425,7 +445,7 @@ export default function App() {
 
       {/* Navigation compacte */}
       <nav
-        aria-label="Outils PDF & Comics Studio"
+        aria-label={t('Outils PDF & Comics Studio', 'PDF & Comics Studio tools')}
         className={`flex-1 overflow-y-auto ${collapsed ? 'p-2 space-y-1' : 'px-2.5 py-2 space-y-1.5'}`}
       >
         <button
@@ -434,8 +454,8 @@ export default function App() {
             setPaletteOpen(true);
             setMobileMenuOpen(false);
           }}
-          title="Recherche rapide (⌘K / Ctrl+K)"
-          aria-label="Ouvrir la palette rapide"
+          title={t('Recherche rapide (⌘K / Ctrl+K)', 'Quick search (⌘K / Ctrl+K)')}
+          aria-label={t('Ouvrir la palette rapide', 'Open quick command palette')}
           className={`w-full rounded-xl border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink-muted hover:text-ui-ink transition-colors flex items-center cursor-pointer ${
             collapsed ? 'justify-center py-2 px-2' : 'justify-between px-2.5 py-1.5 text-xs'
           }`}
@@ -608,7 +628,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
-          aria-label="Ouvrir le menu des outils"
+          aria-label={t('Ouvrir le menu des outils', 'Open tools menu')}
           className="min-w-[44px] min-h-[44px] -ml-1 flex items-center justify-center rounded-lg text-ui-ink hover:bg-ui-surface-hover cursor-pointer"
         >
           <Menu className="w-5 h-5" />
@@ -675,8 +695,8 @@ export default function App() {
               activeTool === 'merge-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
             }`}
           >
-            <ErrorBoundary scopeLabel="Fusionner des PDF">
-              <Suspense fallback={<ModuleLoadingFallback label="Fusionner des PDF" />}>
+            <ErrorBoundary scopeLabel={t('Fusionner des PDF', 'Merge PDFs')}>
+              <Suspense fallback={<ModuleLoadingFallback label={t('Fusionner des PDF', 'Merge PDFs')} />}>
                 <MergePdfModule
                   onSendToOrganize={handleSendMergedToOrganize}
                   onNotify={notify}
@@ -692,8 +712,8 @@ export default function App() {
               activeTool === 'organize-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
             }`}
           >
-            <ErrorBoundary scopeLabel="Organiser / Découper PDF">
-              <Suspense fallback={<ModuleLoadingFallback label="Organiser / Découper PDF" />}>
+            <ErrorBoundary scopeLabel={t('Organiser / Découper PDF', 'Organize / Split PDF')}>
+              <Suspense fallback={<ModuleLoadingFallback label={t('Organiser / Découper PDF', 'Organize / Split PDF')} />}>
                 <OrganizePdfModule incomingPdf={incomingPdfToOrganize} onNotify={notify} />
               </Suspense>
             </ErrorBoundary>
@@ -706,8 +726,8 @@ export default function App() {
               activeTool === 'pdf-stamp' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
             }`}
           >
-            <ErrorBoundary scopeLabel="Numérotation & Filigrane">
-              <Suspense fallback={<ModuleLoadingFallback label="Numérotation & Filigrane" />}>
+            <ErrorBoundary scopeLabel={t('Numérotation & Filigrane', 'Page Numbers & Watermark')}>
+              <Suspense fallback={<ModuleLoadingFallback label={t('Numérotation & Filigrane', 'Page Numbers & Watermark')} />}>
                 <PdfStampModule onNotify={notify} />
               </Suspense>
             </ErrorBoundary>
@@ -748,8 +768,8 @@ export default function App() {
               activeTool === 'image-optimizer' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
             }`}
           >
-            <ErrorBoundary scopeLabel="Optimiseur d'images">
-              <Suspense fallback={<ModuleLoadingFallback label="Optimiseur d'images" />}>
+            <ErrorBoundary scopeLabel={t("Optimiseur d'images", 'Image Optimizer')}>
+              <Suspense fallback={<ModuleLoadingFallback label={t("Optimiseur d'images", 'Image Optimizer')} />}>
                 <ImageOptimizerModule
                   onSendToImagesPdf={handleSendOptimizedToImagesPdf}
                   onSendToStudio={handleSendPagesToStudio}
@@ -766,8 +786,8 @@ export default function App() {
               activeTool === 'metadata-editor' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
             }`}
           >
-            <ErrorBoundary scopeLabel="Métadonnées PDF & CBZ">
-              <Suspense fallback={<ModuleLoadingFallback label="Métadonnées PDF & CBZ" />}>
+            <ErrorBoundary scopeLabel={t('Métadonnées PDF & CBZ', 'PDF & CBZ Metadata')}>
+              <Suspense fallback={<ModuleLoadingFallback label={t('Métadonnées PDF & CBZ', 'PDF & CBZ Metadata')} />}>
                 <MetadataEditorModule onNotify={notify} />
               </Suspense>
             </ErrorBoundary>
@@ -780,8 +800,8 @@ export default function App() {
               activeTool === 'visual-compare' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
             }`}
           >
-            <ErrorBoundary scopeLabel="Comparateur Avant / Après">
-              <Suspense fallback={<ModuleLoadingFallback label="Comparateur Avant / Après" />}>
+            <ErrorBoundary scopeLabel={t('Comparateur Avant / Après', 'Before / After Compare')}>
+              <Suspense fallback={<ModuleLoadingFallback label={t('Comparateur Avant / Après', 'Before / After Compare')} />}>
                 <VisualCompareModule onNotify={notify} />
               </Suspense>
             </ErrorBoundary>
@@ -794,8 +814,8 @@ export default function App() {
               activeTool === 'comic-studio' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden no-print'
             }
           >
-            <ErrorBoundary scopeLabel="Studio BD & Comics">
-              <Suspense fallback={<ModuleLoadingFallback label="Studio BD & Comics" />}>
+            <ErrorBoundary scopeLabel={t('Studio BD & Comics', 'Comic Studio')}>
+              <Suspense fallback={<ModuleLoadingFallback label={t('Studio BD & Comics', 'Comic Studio')} />}>
                 <ComicStudio
                   isActive={activeTool === 'comic-studio'}
                   pages={comicPages}

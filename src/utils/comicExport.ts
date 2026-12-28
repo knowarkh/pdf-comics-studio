@@ -34,7 +34,8 @@ export async function exportComicToHtml(
   meta: ComicMeta,
   theme: 'dark' | 'light',
   quality: HtmlExportQuality,
-  onProgress?: (current: number, total: number) => void
+  onProgress?: (current: number, total: number) => void,
+  locale: 'fr' | 'en' = 'fr'
 ): Promise<{ filename: string; size: number }> {
   const dataUrls: string[] = [];
 
@@ -58,7 +59,7 @@ export async function exportComicToHtml(
   }
 
   const payload = {
-    title: meta.title || 'Ma BD / Comic Book',
+    title: meta.title || (locale === 'en' ? 'My Comic Book' : 'Ma BD / Comic Book'),
     badge: meta.badge || '',
     rtl: Boolean(meta.rtl),
     theme,
@@ -75,7 +76,7 @@ export async function exportComicToHtml(
     return map[ch] || ch;
   });
 
-  const html = buildStandaloneFlipbookHtml(meta.title || 'Comic Book', safeJson);
+  const html = buildStandaloneFlipbookHtml(meta.title || 'Comic Book', safeJson, locale);
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const slug = slugifyFilename(meta.title, 'mon-comic-book');
   const filename = `${slug}.html`;
@@ -158,9 +159,38 @@ export async function exportComicToPdf(
   return { filename, size: blob.size };
 }
 
-function buildStandaloneFlipbookHtml(title: string, safeJson: string): string {
+function buildStandaloneFlipbookHtml(
+  title: string,
+  safeJson: string,
+  locale: 'fr' | 'en' = 'fr'
+): string {
+  const isEn = locale === 'en';
+  const ui = {
+    modeTwo: isEn ? '2 pages' : '2 pages',
+    modeOne: isEn ? '1 page' : '1 page',
+    zoom: 'Zoom',
+    sound: isEn ? 'Sound' : 'Son',
+    soundTitle: isEn ? 'Page flip sound' : 'Son de page',
+    theme: isEn ? 'Theme' : 'Thème',
+    themeTitle: isEn ? 'Light / Dark theme' : 'Thème Clair / Sombre',
+    fs: isEn ? 'Fullscreen' : 'Plein écran',
+    fsTitle: isEn ? 'Fullscreen (F)' : 'Plein écran (F)',
+    left: isEn ? 'Left' : 'Gauche',
+    right: isEn ? 'Right' : 'Droite',
+    pageAlt: isEn ? 'Comic page' : 'Page BD',
+    cover: isEn ? 'Cover' : 'Couverture',
+    backCover: isEn ? 'Back cover' : '4e de couverture',
+    hints: isEn
+      ? '← → or click · Z = Zoom · F = Fullscreen'
+      : '← → ou clic · Z = Zoom · F = Plein écran',
+    closeZoom: isEn ? 'Close (Esc)' : 'Fermer (Échap)',
+    spacerHint: isEn
+      ? 'Turn the page for the back cover.'
+      : 'Tournez la page pour la 4e de couverture.',
+  };
+
   return `<!DOCTYPE html>
-<html lang="fr">
+<html lang="${locale}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -312,29 +342,29 @@ function buildStandaloneFlipbookHtml(title: string, safeJson: string): string {
         <span class="title" id="titleEl"></span>
       </div>
       <div class="toolbar">
-        <button id="modeBtn">2 pages</button>
-        <button id="zoomBtn">Zoom</button>
-        <button id="soundBtn" class="active" title="Son de page">Son</button>
-        <button id="themeBtn" title="Thème Clair / Sombre">Thème</button>
-        <button id="fsBtn" class="hide-mobile" title="Plein écran (F)">Plein écran</button>
+        <button id="modeBtn">${ui.modeTwo}</button>
+        <button id="zoomBtn">${ui.zoom}</button>
+        <button id="soundBtn" class="active" title="${ui.soundTitle}">${ui.sound}</button>
+        <button id="themeBtn" title="${ui.themeTitle}">${ui.theme}</button>
+        <button id="fsBtn" class="hide-mobile" title="${ui.fsTitle}">${ui.fs}</button>
       </div>
     </header>
     <main id="stage">
-      <button id="prevBtn" class="nav-arrow" aria-label="Gauche">‹</button>
+      <button id="prevBtn" class="nav-arrow" aria-label="${ui.left}">‹</button>
       <div class="book-wrapper"><div class="book closed-front" id="book"></div></div>
-      <div class="single-view" id="singleView"><img id="singleImg" alt="Page BD" /></div>
-      <button id="nextBtn" class="nav-arrow" aria-label="Droite">›</button>
+      <div class="single-view" id="singleView"><img id="singleImg" alt="${ui.pageAlt}" /></div>
+      <button id="nextBtn" class="nav-arrow" aria-label="${ui.right}">›</button>
     </main>
     <footer>
-      <div id="pageLabel">Couverture</div>
+      <div id="pageLabel">${ui.cover}</div>
       <div class="nav-center">
         <div class="dots" id="dots"></div>
         <input id="pageSlider" type="range" min="0" max="0" value="0" />
       </div>
-      <div class="hide-mobile" style="font-size:12px;">← → ou clic · Z = Zoom · F = Plein écran</div>
+      <div class="hide-mobile" style="font-size:12px;">${ui.hints}</div>
     </footer>
     <div id="zoomModal" class="modal-backdrop">
-      <button id="closeZoom" class="primary">Fermer (Échap)</button>
+      <button id="closeZoom" class="primary">${ui.closeZoom}</button>
       <div class="zoom-scroll" id="zoomScroll"></div>
     </div>
   </div>
@@ -403,11 +433,11 @@ function buildStandaloneFlipbookHtml(title: string, safeJson: string): string {
           h2.textContent = state.title;
           div.appendChild(h2);
           const pEl = document.createElement('p');
-          pEl.textContent = 'Tournez la page pour la 4e de couverture.';
+          pEl.textContent = ${JSON.stringify(ui.spacerHint)};
           div.appendChild(pEl);
           return div;
         }
-        const img = document.createElement('img'); img.src = p.src; img.alt = 'Page BD'; return img;
+        const img = document.createElement('img'); img.src = p.src; img.alt = ${JSON.stringify(ui.pageAlt)}; return img;
       }
 
       for (let i = 0; i < bookPages.length / 2; i++) {
@@ -459,8 +489,8 @@ function buildStandaloneFlipbookHtml(title: string, safeJson: string): string {
           if (moving !== -1) setTimeout(() => updateZ(-1), 720);
           prevBtn.disabled = state.rtl ? currentSheet >= sheets.length : currentSheet <= 0;
           nextBtn.disabled = state.rtl ? currentSheet <= 0 : currentSheet >= sheets.length;
-          if (currentSheet === 0) pageLabel.textContent = 'Couverture';
-          else if (currentSheet === sheets.length) pageLabel.textContent = '4e de couverture';
+          if (currentSheet === 0) pageLabel.textContent = ${JSON.stringify(ui.cover)};
+          else if (currentSheet === sheets.length) pageLabel.textContent = ${JSON.stringify(ui.backCover)};
           else { const p1 = currentSheet * 2 - 1, p2 = currentSheet * 2; pageLabel.textContent = bookPages[p2] && bookPages[p2].spacer ? 'Page ' + p1 : 'Pages ' + p1 + ' – ' + p2; }
           renderNav(sheets.length + 1, currentSheet, (i) => { if (i !== currentSheet) { playFlipSound(); const mv = i > currentSheet ? currentSheet : i; currentSheet = i; render(mv); } });
         }

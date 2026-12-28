@@ -53,7 +53,7 @@ export function ComicStudio({
   onMetaChange,
   onNotify,
 }: ComicStudioProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [activeTab, setActiveTab] = useState<ComicTabId>('organize');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [statusMsg, setStatusMsg] = useState('');
@@ -380,11 +380,18 @@ export function ComicStudio({
     setExportStatusMsg(t('Préparation de l’export…', 'Preparing export…'));
     try {
       if (exportFormat === 'html') {
-        const res = await exportComicToHtml(pages, meta, theme, htmlQuality, (cur, tot) => {
-          setExportStatusMsg(
-            t(`Intégration page ${cur} / ${tot}…`, `Embedding page ${cur} / ${tot}…`)
-          );
-        });
+        const res = await exportComicToHtml(
+          pages,
+          meta,
+          theme,
+          htmlQuality,
+          (cur, tot) => {
+            setExportStatusMsg(
+              t(`Intégration page ${cur} / ${tot}…`, `Embedding page ${cur} / ${tot}…`)
+            );
+          },
+          locale
+        );
         setExportStatusMsg(
           t(
             `"${res.filename}" téléchargé (${formatBytes(res.size)}).`,
