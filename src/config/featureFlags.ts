@@ -10,7 +10,7 @@ export interface FeatureFlags {
 }
 
 export const FEATURE_FLAGS: FeatureFlags = {
-  githubIssues: false,
+  githubIssues: true,
   kofi: false,
   contactForm: true,
 };
