@@ -91,7 +91,7 @@ interface NavGroup {
 }
 
 export default function App() {
-  const { locale, toggleLocale, t } = useI18n();
+  const { t } = useI18n();
   const [activeTool, setActiveTool] = useState<ToolId>('home');
   const [mountedTools, setMountedTools] = useState<Set<ToolId>>(() => new Set<ToolId>());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -563,28 +563,17 @@ export default function App() {
         />
 
         {collapsed ? (
-          <div className="flex flex-col items-center gap-1 w-full">
-            <button
-              type="button"
-              onClick={toggleLocale}
-              title={locale === 'fr' ? 'Switch to English (EN)' : 'Passer en Français (FR)'}
-              aria-label={locale === 'fr' ? 'Switch to English' : 'Passer en Français'}
-              className="w-full rounded-xl flex items-center justify-center min-w-[40px] min-h-[34px] text-[10px] font-mono-num font-bold text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer"
-            >
-              {locale.toUpperCase()}
-            </button>
-            <button
-              type="button"
-              onClick={() => openAbout('about')}
-              title={`${t('À propos & Versions', 'About & Releases')} (v${APP_VERSION})`}
-              aria-label={t('À propos, versions et contact', 'About, releases and contact')}
-              className="w-full rounded-xl flex items-center justify-center min-w-[40px] min-h-[34px] text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => openAbout('about')}
+            title={`${t('À propos & Versions', 'About & Releases')} (v${APP_VERSION})`}
+            aria-label={t('À propos, versions et contact', 'About, releases and contact')}
+            className="w-full rounded-xl flex items-center justify-center min-w-[40px] min-h-[36px] text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer"
+          >
+            <Info className="w-4 h-4" />
+          </button>
         ) : (
-          <div className="flex items-center justify-between gap-1.5 px-1 pt-0.5">
+          <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
             <span
               title={t('100 % local dans votre navigateur', '100% local in your browser')}
               className="inline-flex items-center gap-1.5 text-[11px] text-ui-ink-muted min-w-0"
@@ -593,31 +582,19 @@ export default function App() {
               <span className="truncate">{t('100 % local', '100% local')}</span>
             </span>
 
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={toggleLocale}
-                title={locale === 'fr' ? 'Switch to English (EN)' : 'Passer en Français (FR)'}
-                aria-label={locale === 'fr' ? 'Switch to English' : 'Passer en Français'}
-                className="px-1.5 py-1 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-[10px] font-mono-num font-bold text-ui-ink-muted hover:text-ui-ink transition-colors cursor-pointer"
-              >
-                {locale.toUpperCase()}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  openAbout('about');
-                  setMobileMenuOpen(false);
-                }}
-                title={t('À propos, versions et contact', 'About, releases and contact')}
-                aria-label={t('À propos, versions et contact', 'About, releases and contact')}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer shrink-0"
-              >
-                <Info className="w-3.5 h-3.5" />
-                <span className="font-mono-num">v{APP_VERSION}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                openAbout('about');
+                setMobileMenuOpen(false);
+              }}
+              title={t('À propos, versions et contact', 'About, releases and contact')}
+              aria-label={t('À propos, versions et contact', 'About, releases and contact')}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer shrink-0"
+            >
+              <Info className="w-3.5 h-3.5" />
+              <span className="font-mono-num">v{APP_VERSION}</span>
+            </button>
           </div>
         )}
       </div>
