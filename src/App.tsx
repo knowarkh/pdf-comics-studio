@@ -21,9 +21,11 @@ import {
 } from 'lucide-react';
 import type { ComicMeta, ComicPage, NotifyFn, ToastAction, ToastNotice, ToolId, UiStyle } from './types';
 import { createUid, revokeComicPages } from './utils/fileHelpers';
+import { AboutModal } from './components/AboutModal';
 import { AppearancePicker } from './components/AppearancePicker';
 import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { APP_VERSION } from './data/changelog';
 
 const MergePdfModule = lazy(() =>
   import('./modules/MergePdfModule').then((m) => ({ default: m.MergePdfModule }))
@@ -134,6 +136,7 @@ export default function App() {
   const [activeTool, setActiveTool] = useState<ToolId>('merge-pdf');
   const [mountedTools, setMountedTools] = useState<Set<ToolId>>(() => new Set<ToolId>(['merge-pdf']));
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   const selectTool = useCallback((tool: ToolId) => {
     setMountedTools((prev) => {
@@ -338,7 +341,7 @@ export default function App() {
             type="button"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Fermer le menu"
-            className="p-1.5 rounded-lg text-ui-ink-muted hover:text-ui-ink cursor-pointer"
+            className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg text-ui-ink-muted hover:text-ui-ink cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -416,9 +419,9 @@ export default function App() {
         })}
       </nav>
 
-      {/* Bas de barre latérale : Sélecteur Apparence moderne + Badge 100 % local */}
+      {/* Bas de barre latérale : Sélecteur Apparence moderne + À propos / Versions + Badge 100 % local */}
       <div
-        className={`border-t border-ui-border space-y-2 shrink-0 ${
+        className={`border-t border-ui-border space-y-2 shrink-0 safe-pb ${
           collapsed ? 'p-2 flex flex-col items-center' : 'p-3'
         }`}
       >
@@ -429,6 +432,31 @@ export default function App() {
           onThemeChange={setTheme}
           variant={collapsed ? 'collapsed' : 'sidebar'}
         />
+
+        <button
+          type="button"
+          onClick={() => {
+            setAboutOpen(true);
+            setMobileMenuOpen(false);
+          }}
+          title="À propos, versions et contact"
+          aria-label="À propos, versions et contact"
+          className={`w-full rounded-xl flex items-center text-xs font-semibold text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer ${
+            collapsed
+              ? 'justify-center min-w-[44px] min-h-[44px]'
+              : 'justify-between px-2.5 min-h-[40px] gap-2'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Info className="w-4 h-4 shrink-0" />
+            {!collapsed && <span className="truncate">À propos &amp; Versions</span>}
+          </span>
+          {!collapsed && (
+            <span className="text-[10px] font-mono-num font-bold opacity-80 shrink-0">
+              v{APP_VERSION}
+            </span>
+          )}
+        </button>
 
         <div
           title="100 % local dans votre navigateur"
@@ -446,12 +474,12 @@ export default function App() {
   return (
     <div className="h-[100dvh] w-full flex flex-col lg:flex-row overflow-hidden ui-canvas-bg text-ui-ink">
       {/* En-tête mobile uniquement */}
-      <header className="no-print relative z-30 lg:hidden h-14 px-4 flex items-center justify-between border-b border-ui-border bg-ui-sidebar shrink-0">
+      <header className="no-print relative z-30 lg:hidden min-h-14 px-3 safe-pt flex items-center justify-between border-b border-ui-border bg-ui-sidebar shrink-0">
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-label="Ouvrir le menu des outils"
-          className="p-2 -ml-2 rounded-lg text-ui-ink hover:bg-ui-surface-hover cursor-pointer"
+          className="min-w-[44px] min-h-[44px] -ml-1 flex items-center justify-center rounded-lg text-ui-ink hover:bg-ui-surface-hover cursor-pointer"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -640,9 +668,12 @@ export default function App() {
         )}
       </main>
 
+      {/* Fenêtre À propos / Versions / Contact */}
+      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+
       {/* Notifications discrètes avec action Annuler */}
       {toasts.length > 0 && (
-        <div className="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-md pointer-events-none">
+        <div className="no-print fixed bottom-4 right-4 left-4 sm:left-auto z-50 safe-pb flex flex-col gap-2 max-w-md pointer-events-none">
           {toasts.map((toast) => (
             <div
               key={toast.id}
