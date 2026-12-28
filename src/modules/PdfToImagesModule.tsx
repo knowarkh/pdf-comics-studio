@@ -76,8 +76,12 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
     setStatusMsg(`Analyse de "${file.name}"…`);
     try {
       const pdf = await loadPdfDocument(file);
-      const count = pdf.numPages;
-      await closePdfDocument(pdf);
+      let count: number;
+      try {
+        count = pdf.numPages;
+      } finally {
+        await closePdfDocument(pdf);
+      }
 
       clearRendered();
       setPdfFile(file);
@@ -118,35 +122,38 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
     setProgress(0);
     clearRendered();
 
+    const output: RenderedPdfPage[] = [];
     try {
       const pdf = await loadPdfDocument(pdfFile);
       const ext = extForFormat(format);
-      const baseName = slugifyFilename(pdfFile.name.replace(/\.pdf$/i, ''), 'page');
-      const padLen = Math.max(3, String(numPages).length);
-      const output: RenderedPdfPage[] = [];
+      try {
+        const baseName = slugifyFilename(pdfFile.name.replace(/\.pdf$/i, ''), 'page');
+        const padLen = Math.max(3, String(numPages).length);
 
-      for (let i = 0; i < targetPages.length; i++) {
-        const pageNum = targetPages[i];
-        setStatusMsg(`Conversion page ${pageNum} (${i + 1} / ${targetPages.length})…`);
-        setProgress(((i + 1) / targetPages.length) * 100);
+        for (let i = 0; i < targetPages.length; i++) {
+          const pageNum = targetPages[i];
+          setStatusMsg(`Conversion page ${pageNum} (${i + 1} / ${targetPages.length})…`);
+          setProgress(((i + 1) / targetPages.length) * 100);
 
-        const { blob, width, height } = await renderPdfPageToBlob(pdf, pageNum, {
-          scale,
-          mimeType: format,
-          quality: quality / 100,
-        });
+          const { blob, width, height } = await renderPdfPageToBlob(pdf, pageNum, {
+            scale,
+            mimeType: format,
+            quality: quality / 100,
+          });
 
-        output.push({
-          pageNumber: pageNum,
-          blob,
-          url: URL.createObjectURL(blob),
-          width,
-          height,
-          name: `${baseName}-${String(pageNum).padStart(padLen, '0')}.${ext}`,
-        });
+          output.push({
+            pageNumber: pageNum,
+            blob,
+            url: URL.createObjectURL(blob),
+            width,
+            height,
+            name: `${baseName}-${String(pageNum).padStart(padLen, '0')}.${ext}`,
+          });
+        }
+      } finally {
+        await closePdfDocument(pdf);
       }
 
-      await closePdfDocument(pdf);
       setRendered(output);
       setStatus('success');
       setProgress(undefined);
@@ -156,6 +163,7 @@ export function PdfToImagesModule({ onSendToStudio, onNotify }: PdfToImagesModul
       );
       onNotify('success', `${output.length} page(s) convertie(s) en ${ext.toUpperCase()}.`);
     } catch (err) {
+      output.forEach((item) => URL.revokeObjectURL(item.url));
       setStatus('error');
       setProgress(undefined);
       setStatusMsg(

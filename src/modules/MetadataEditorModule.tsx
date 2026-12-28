@@ -16,6 +16,7 @@ import type { NotifyFn } from '../types';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import {
+  IMAGE_EXT_REGEX,
   downloadBlob,
   formatBytes,
   isCbzFile,
@@ -92,9 +93,10 @@ const EMPTY_COMIC_INFO: ComicInfoForm = {
   pageCount: 0,
 };
 
-const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|avif|gif|bmp)$/i;
 const MAX_CBZ_ARCHIVE_BYTES = 450 * 1024 * 1024;
 const MAX_CBZ_ENTRIES = 600;
+const MAX_COMIC_INFO_XML_BYTES = 2 * 1024 * 1024;
+const MAX_COVER_IMAGE_BYTES = 30 * 1024 * 1024;
 
 function sanitizeArchivePath(rawPath: string): string | null {
   const parts = rawPath
@@ -247,6 +249,12 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
       if (isPdfFile(file)) {
         const bytes = await file.arrayBuffer();
         const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        if (doc.isEncrypted) {
+          onNotify(
+            'info',
+            'Ce PDF est protégé par chiffrement : la lecture ou la réécriture des métadonnées peut être limitée.'
+          );
+        }
 
         const rawKeywords = doc.getKeywords();
         const keywordsStr = Array.isArray(rawKeywords)
@@ -318,7 +326,11 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
         let parsed: ComicInfoForm;
         if (comicInfoEntry) {
-          const xmlText = await comicInfoEntry.async('text');
+          const xmlBytes = await comicInfoEntry.async('uint8array');
+          if (xmlBytes.byteLength > MAX_COMIC_INFO_XML_BYTES) {
+            throw new Error('Fichier ComicInfo.xml anormalement volumineux (> 2 Mo).');
+          }
+          const xmlText = new TextDecoder('utf-8').decode(xmlBytes);
           parsed = parseComicInfoXml(xmlText, imageEntries.length);
           setHasExistingComicInfo(true);
         } else {
@@ -334,7 +346,9 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
         if (imageEntries.length > 0) {
           const rawBlob = await imageEntries[0].async('blob');
-          setManagedCoverUrl(URL.createObjectURL(rawBlob));
+          if (rawBlob.size <= MAX_COVER_IMAGE_BYTES) {
+            setManagedCoverUrl(URL.createObjectURL(rawBlob));
+          }
         }
 
         setComicForm(parsed);

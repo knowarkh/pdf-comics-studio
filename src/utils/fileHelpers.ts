@@ -147,7 +147,7 @@ export function convertImageToBlob(
   });
 }
 
-const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|avif|gif|bmp)$/i;
+export const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|avif|gif|bmp)$/i;
 const SAFE_RASTER_MIMES = new Set([
   'image/png',
   'image/jpeg',

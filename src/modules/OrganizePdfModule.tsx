@@ -120,31 +120,33 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
       setProgress(0);
       setStatusMsg(`Ouverture de ${file.name}…`);
 
+      const rendered: OrganizedPdfPage[] = [];
       try {
         const buffer = await file.arrayBuffer();
         const bufferCopy = buffer.slice(0);
         const pdf = await loadPdfDocument(bufferCopy);
         const total = pdf.numPages;
-        const rendered: OrganizedPdfPage[] = [];
-
-        for (let p = 1; p <= total; p++) {
-          setStatusMsg(`Génération des miniatures : page ${p} / ${total}…`);
-          setProgress((p / total) * 100);
-          const { blob } = await renderPdfPageToBlob(pdf, p, {
-            scale: 0.75,
-            maxWidth: 320,
-            mimeType: 'image/jpeg',
-            quality: 0.8,
-          });
-          rendered.push({
-            id: createUid('orgp'),
-            originalIndex: p - 1,
-            thumbUrl: URL.createObjectURL(blob),
-            rotation: 0,
-            selected: false,
-          });
+        try {
+          for (let p = 1; p <= total; p++) {
+            setStatusMsg(`Génération des miniatures : page ${p} / ${total}…`);
+            setProgress((p / total) * 100);
+            const { blob } = await renderPdfPageToBlob(pdf, p, {
+              scale: 0.75,
+              maxWidth: 320,
+              mimeType: 'image/jpeg',
+              quality: 0.8,
+            });
+            rendered.push({
+              id: createUid('orgp'),
+              originalIndex: p - 1,
+              thumbUrl: URL.createObjectURL(blob),
+              rotation: 0,
+              selected: false,
+            });
+          }
+        } finally {
+          await closePdfDocument(pdf);
         }
-        await closePdfDocument(pdf);
 
         docSessionRef.current += 1;
         clearAllThumbs();
@@ -158,6 +160,7 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
           `"${file.name}" chargé (${total} page${total > 1 ? 's' : ''} · ${formatBytes(file.size)}).`
         );
       } catch (err) {
+        rendered.forEach((item) => URL.revokeObjectURL(item.thumbUrl));
         setStatus('error');
         setProgress(undefined);
         setStatusMsg(
@@ -255,13 +258,18 @@ export function OrganizePdfModule({ incomingPdf, onNotify }: OrganizePdfModulePr
     if (!sourceBytes) return;
     try {
       const pdf = await loadPdfDocument(sourceBytes.slice(0));
-      const { blob } = await renderPdfPageToBlob(pdf, page.originalIndex + 1, {
-        scale: 1.8,
-        maxWidth: 1200,
-        mimeType: 'image/jpeg',
-        quality: 0.9,
-      });
-      await closePdfDocument(pdf);
+      let blob: Blob;
+      try {
+        const result = await renderPdfPageToBlob(pdf, page.originalIndex + 1, {
+          scale: 1.8,
+          maxWidth: 1200,
+          mimeType: 'image/jpeg',
+          quality: 0.9,
+        });
+        blob = result.blob;
+      } finally {
+        await closePdfDocument(pdf);
+      }
       const url = URL.createObjectURL(blob);
       setPreviewData((prev) => {
         if (prev) URL.revokeObjectURL(prev.url);

@@ -84,17 +84,26 @@ export function MergePdfModule({ onSendToOrganize, onNotify }: MergePdfModulePro
       try {
         const bytes = await file.arrayBuffer();
         const doc = await PDFDocument.load(bytes.slice(0), { ignoreEncryption: true });
+        if (doc.isEncrypted) {
+          onNotify(
+            'info',
+            `« ${file.name} » est protégé par chiffrement : certaines pages peuvent être restreintes lors de la fusion.`
+          );
+        }
         let thumbUrl: string | undefined;
         try {
           const pdfProxy = await loadPdfDocument(bytes.slice(0));
-          const { blob } = await renderPdfPageToBlob(pdfProxy, 1, {
-            scale: 0.45,
-            maxWidth: 120,
-            mimeType: 'image/jpeg',
-            quality: 0.75,
-          });
-          thumbUrl = URL.createObjectURL(blob);
-          await closePdfDocument(pdfProxy);
+          try {
+            const { blob } = await renderPdfPageToBlob(pdfProxy, 1, {
+              scale: 0.45,
+              maxWidth: 120,
+              mimeType: 'image/jpeg',
+              quality: 0.75,
+            });
+            thumbUrl = URL.createObjectURL(blob);
+          } finally {
+            await closePdfDocument(pdfProxy);
+          }
         } catch {
           // Si le rendu miniature échoue sur un PDF atypique, on garde l'icône de repli
         }
