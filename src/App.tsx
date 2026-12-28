@@ -382,66 +382,59 @@ export default function App() {
           </button>
         )}
 
-        <div className="flex items-center gap-1 shrink-0">
-          {!collapsed && (
-            <button
-              type="button"
-              onClick={() => {
-                setPaletteOpen(true);
-                setMobileMenuOpen(false);
-              }}
-              title="Recherche rapide (⌘K / Ctrl+K)"
-              aria-label="Ouvrir la palette rapide"
-              className="px-2 py-1 rounded-lg border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink-muted hover:text-ui-ink transition-colors inline-flex items-center gap-1 text-[11px] font-mono-num font-bold cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span>⌘K</span>
-            </button>
-          )}
-
-          {isMobileDrawer ? (
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              aria-label="Fermer le menu"
-              className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg text-ui-ink-muted hover:text-ui-ink cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed((v) => !v)}
-              title={collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'}
-              aria-label={collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'}
-              className="p-1.5 rounded-lg text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer shrink-0"
-            >
-              {collapsed ? (
-                <PanelLeftOpen className="w-4 h-4" />
-              ) : (
-                <PanelLeftClose className="w-4 h-4" />
-              )}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Navigation compacte sans scroll inutile sur desktop */}
-      <nav
-        aria-label="Outils PDF & Comics Studio"
-        className={`flex-1 overflow-y-auto ${collapsed ? 'p-2 space-y-1' : 'px-2.5 py-2 space-y-2'}`}
-      >
-        {collapsed && (
+        {isMobileDrawer ? (
           <button
             type="button"
-            onClick={() => setPaletteOpen(true)}
-            title="Recherche rapide (⌘K / Ctrl+K)"
-            aria-label="Ouvrir la palette rapide"
-            className="w-full rounded-xl py-2 px-2 flex justify-center items-center text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Fermer le menu"
+            className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg text-ui-ink-muted hover:text-ui-ink cursor-pointer"
           >
-            <Search className="w-4 h-4" />
+            <X className="w-5 h-5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            title={collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'}
+            aria-label={collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'}
+            className="p-1.5 rounded-lg text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer shrink-0"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
           </button>
         )}
+      </div>
+
+      {/* Navigation compacte */}
+      <nav
+        aria-label="Outils PDF & Comics Studio"
+        className={`flex-1 overflow-y-auto ${collapsed ? 'p-2 space-y-1' : 'px-2.5 py-2 space-y-1.5'}`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setPaletteOpen(true);
+            setMobileMenuOpen(false);
+          }}
+          title="Recherche rapide (⌘K / Ctrl+K)"
+          aria-label="Ouvrir la palette rapide"
+          className={`w-full rounded-xl border border-ui-border bg-ui-surface-muted hover:bg-ui-surface-hover text-ui-ink-muted hover:text-ui-ink transition-colors flex items-center cursor-pointer ${
+            collapsed ? 'justify-center py-2 px-2' : 'justify-between px-2.5 py-1.5 text-xs'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Search className="w-3.5 h-3.5 shrink-0" />
+            {!collapsed && <span className="truncate font-medium">Rechercher…</span>}
+          </span>
+          {!collapsed && (
+            <kbd className="px-1.5 py-0.5 rounded border border-ui-border-strong bg-ui-surface font-mono-num text-[10px] font-bold text-ui-ink-muted shrink-0">
+              ⌘K
+            </kbd>
+          )}
+        </button>
 
         <button
           type="button"
