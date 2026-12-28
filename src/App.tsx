@@ -25,6 +25,7 @@ import { AboutModal } from './components/AboutModal';
 import { AppearancePicker } from './components/AppearancePicker';
 import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { APP_VERSION } from './data/changelog';
 
 const MergePdfModule = lazy(() =>
@@ -670,6 +671,9 @@ export default function App() {
 
       {/* Fenêtre À propos / Versions / Contact */}
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+
+      {/* Notification de mise à jour PWA (mode prompt, report 24 h) */}
+      <PwaUpdateBanner />
 
       {/* Notifications discrètes avec action Annuler */}
       {toasts.length > 0 && (
