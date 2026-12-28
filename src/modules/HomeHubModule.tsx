@@ -26,7 +26,6 @@ import {
 import { DropZone } from '../components/DropZone';
 
 interface HomeHubModuleProps {
-  mountedTools: Set<ToolId>;
   comicPageCount: number;
   onSelectTool: (tool: ToolId) => void;
   onSendPdfToOrganize: (file: File) => void;
@@ -123,7 +122,6 @@ interface SmartDropState {
 }
 
 export function HomeHubModule({
-  mountedTools,
   comicPageCount,
   onSelectTool,
   onSendPdfToOrganize,
@@ -378,7 +376,6 @@ export function HomeHubModule({
               >
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const isOpen = mountedTools.has(item.id);
                   return (
                     <button
                       key={item.id}
@@ -395,16 +392,8 @@ export function HomeHubModule({
                           item.featured ? 'items-start sm:items-center' : 'flex-col'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="w-10 h-10 rounded-xl bg-ui-accent-soft text-ui-accent-text flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
-                            <Icon className="w-5 h-5" />
-                          </div>
-                          {!item.featured && isOpen && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                              Ouvert
-                            </span>
-                          )}
+                        <div className="w-10 h-10 rounded-xl bg-ui-accent-soft text-ui-accent-text flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
+                          <Icon className="w-5 h-5" />
                         </div>
 
                         <div className="min-w-0 space-y-1">
