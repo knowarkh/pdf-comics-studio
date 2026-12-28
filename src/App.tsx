@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -7,6 +7,7 @@ import {
   Files,
   Image as ImageIcon,
   Info,
+  Loader2,
   Lock,
   Menu,
   PanelLeftClose,
@@ -22,15 +23,48 @@ import type { ComicMeta, ComicPage, NotifyFn, ToastAction, ToastNotice, ToolId, 
 import { createUid, revokeComicPages } from './utils/fileHelpers';
 import { AppearancePicker } from './components/AppearancePicker';
 import { BrandLogo } from './components/BrandLogo';
-import { ComicStudio } from './modules/ComicStudio/ComicStudio';
-import { MergePdfModule } from './modules/MergePdfModule';
-import { OrganizePdfModule } from './modules/OrganizePdfModule';
-import { PdfStampModule } from './modules/PdfStampModule';
-import { ImagesToPdfModule } from './modules/ImagesToPdfModule';
-import { PdfToImagesModule } from './modules/PdfToImagesModule';
-import { ImageOptimizerModule } from './modules/ImageOptimizerModule';
-import { MetadataEditorModule } from './modules/MetadataEditorModule';
-import { VisualCompareModule } from './modules/VisualCompareModule';
+import { ErrorBoundary } from './components/ErrorBoundary';
+
+const MergePdfModule = lazy(() =>
+  import('./modules/MergePdfModule').then((m) => ({ default: m.MergePdfModule }))
+);
+const OrganizePdfModule = lazy(() =>
+  import('./modules/OrganizePdfModule').then((m) => ({ default: m.OrganizePdfModule }))
+);
+const PdfStampModule = lazy(() =>
+  import('./modules/PdfStampModule').then((m) => ({ default: m.PdfStampModule }))
+);
+const ImagesToPdfModule = lazy(() =>
+  import('./modules/ImagesToPdfModule').then((m) => ({ default: m.ImagesToPdfModule }))
+);
+const PdfToImagesModule = lazy(() =>
+  import('./modules/PdfToImagesModule').then((m) => ({ default: m.PdfToImagesModule }))
+);
+const ImageOptimizerModule = lazy(() =>
+  import('./modules/ImageOptimizerModule').then((m) => ({ default: m.ImageOptimizerModule }))
+);
+const MetadataEditorModule = lazy(() =>
+  import('./modules/MetadataEditorModule').then((m) => ({ default: m.MetadataEditorModule }))
+);
+const VisualCompareModule = lazy(() =>
+  import('./modules/VisualCompareModule').then((m) => ({ default: m.VisualCompareModule }))
+);
+const ComicStudio = lazy(() =>
+  import('./modules/ComicStudio/ComicStudio').then((m) => ({ default: m.ComicStudio }))
+);
+
+function ModuleLoadingFallback({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex-1 min-h-0 h-full flex flex-col items-center justify-center gap-3 p-6 text-ui-ink-muted"
+    >
+      <Loader2 className="w-6 h-6 animate-spin text-ui-accent-text" />
+      <p className="text-xs font-semibold">Chargement de {label}…</p>
+    </div>
+  );
+}
 
 interface NavItem {
   id: ToolId;
@@ -98,7 +132,18 @@ const NAV_ITEMS: NavItem[] = [
 
 export default function App() {
   const [activeTool, setActiveTool] = useState<ToolId>('merge-pdf');
+  const [mountedTools, setMountedTools] = useState<Set<ToolId>>(() => new Set<ToolId>(['merge-pdf']));
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const selectTool = useCallback((tool: ToolId) => {
+    setMountedTools((prev) => {
+      if (prev.has(tool)) return prev;
+      const next = new Set(prev);
+      next.add(tool);
+      return next;
+    });
+    setActiveTool(tool);
+  }, []);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -236,34 +281,34 @@ export default function App() {
       if (suggestedTitle) {
         setComicMeta((prev) => ({ ...prev, title: suggestedTitle }));
       }
-      setActiveTool('comic-studio');
+      selectTool('comic-studio');
       notify(
         'success',
         `${incomingPages.length} page${incomingPages.length > 1 ? 's' : ''} envoyée${incomingPages.length > 1 ? 's' : ''} dans le Studio BD.`
       );
     },
-    [notify]
+    [notify, selectTool]
   );
 
   const handleSendMergedToOrganize = useCallback(
     (file: File) => {
       setIncomingPdfToOrganize({ file, token: Date.now() });
-      setActiveTool('organize-pdf');
+      selectTool('organize-pdf');
       notify('success', `"${file.name}" ouvert dans Organiser / Découper PDF.`);
     },
-    [notify]
+    [notify, selectTool]
   );
 
   const handleSendOptimizedToImagesPdf = useCallback(
     (files: File[]) => {
       setIncomingImagesForPdf({ files, token: Date.now() });
-      setActiveTool('images-to-pdf');
+      selectTool('images-to-pdf');
       notify(
         'success',
         `${files.length} image${files.length > 1 ? 's' : ''} envoyée${files.length > 1 ? 's' : ''} dans Images → PDF.`
       );
     },
-    [notify]
+    [notify, selectTool]
   );
 
   const renderSidebarContent = (collapsed: boolean, isMobileDrawer = false) => (
@@ -328,7 +373,7 @@ export default function App() {
               type="button"
               title={collapsed ? `${item.label} — ${item.subtitle}` : undefined}
               onClick={() => {
-                setActiveTool(item.id);
+                selectTool(item.id);
                 setMobileMenuOpen(false);
               }}
               className={`w-full rounded-xl flex transition-colors cursor-pointer ${
@@ -451,94 +496,148 @@ export default function App() {
         </div>
       )}
 
-      {/* Espace de travail principal : tous les modules restent montés pour conserver leur état */}
+      {/* Espace de travail principal : chaque module est chargé à la demande puis reste monté pour conserver son état */}
       <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-        <div
-          className={`no-print ${
-            activeTool === 'merge-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
-          }`}
-        >
-          <MergePdfModule
-            onSendToOrganize={handleSendMergedToOrganize}
-            onNotify={notify}
-          />
-        </div>
+        {mountedTools.has('merge-pdf') && (
+          <div
+            className={`no-print ${
+              activeTool === 'merge-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+            }`}
+          >
+            <ErrorBoundary scopeLabel="Fusionner des PDF">
+              <Suspense fallback={<ModuleLoadingFallback label="Fusionner des PDF" />}>
+                <MergePdfModule
+                  onSendToOrganize={handleSendMergedToOrganize}
+                  onNotify={notify}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
 
-        <div
-          className={`no-print ${
-            activeTool === 'organize-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
-          }`}
-        >
-          <OrganizePdfModule incomingPdf={incomingPdfToOrganize} onNotify={notify} />
-        </div>
+        {mountedTools.has('organize-pdf') && (
+          <div
+            className={`no-print ${
+              activeTool === 'organize-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+            }`}
+          >
+            <ErrorBoundary scopeLabel="Organiser / Découper PDF">
+              <Suspense fallback={<ModuleLoadingFallback label="Organiser / Découper PDF" />}>
+                <OrganizePdfModule incomingPdf={incomingPdfToOrganize} onNotify={notify} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
 
-        <div
-          className={`no-print ${
-            activeTool === 'pdf-stamp' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
-          }`}
-        >
-          <PdfStampModule onNotify={notify} />
-        </div>
+        {mountedTools.has('pdf-stamp') && (
+          <div
+            className={`no-print ${
+              activeTool === 'pdf-stamp' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+            }`}
+          >
+            <ErrorBoundary scopeLabel="Numérotation & Filigrane">
+              <Suspense fallback={<ModuleLoadingFallback label="Numérotation & Filigrane" />}>
+                <PdfStampModule onNotify={notify} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
 
-        <div
-          className={`no-print ${
-            activeTool === 'images-to-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
-          }`}
-        >
-          <ImagesToPdfModule incomingFiles={incomingImagesForPdf} onNotify={notify} />
-        </div>
+        {mountedTools.has('images-to-pdf') && (
+          <div
+            className={`no-print ${
+              activeTool === 'images-to-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+            }`}
+          >
+            <ErrorBoundary scopeLabel="Images → PDF">
+              <Suspense fallback={<ModuleLoadingFallback label="Images → PDF" />}>
+                <ImagesToPdfModule incomingFiles={incomingImagesForPdf} onNotify={notify} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
 
-        <div
-          className={`no-print ${
-            activeTool === 'pdf-to-images' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
-          }`}
-        >
-          <PdfToImagesModule onSendToStudio={handleSendPagesToStudio} onNotify={notify} />
-        </div>
+        {mountedTools.has('pdf-to-images') && (
+          <div
+            className={`no-print ${
+              activeTool === 'pdf-to-images' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+            }`}
+          >
+            <ErrorBoundary scopeLabel="PDF → Images / CBZ">
+              <Suspense fallback={<ModuleLoadingFallback label="PDF → Images / CBZ" />}>
+                <PdfToImagesModule onSendToStudio={handleSendPagesToStudio} onNotify={notify} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
 
-        <div
-          className={`no-print ${
-            activeTool === 'image-optimizer' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
-          }`}
-        >
-          <ImageOptimizerModule
-            onSendToImagesPdf={handleSendOptimizedToImagesPdf}
-            onSendToStudio={handleSendPagesToStudio}
-            onNotify={notify}
-          />
-        </div>
+        {mountedTools.has('image-optimizer') && (
+          <div
+            className={`no-print ${
+              activeTool === 'image-optimizer' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+            }`}
+          >
+            <ErrorBoundary scopeLabel="Optimiseur d'images">
+              <Suspense fallback={<ModuleLoadingFallback label="Optimiseur d'images" />}>
+                <ImageOptimizerModule
+                  onSendToImagesPdf={handleSendOptimizedToImagesPdf}
+                  onSendToStudio={handleSendPagesToStudio}
+                  onNotify={notify}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
 
-        <div
-          className={`no-print ${
-            activeTool === 'metadata-editor' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
-          }`}
-        >
-          <MetadataEditorModule onNotify={notify} />
-        </div>
+        {mountedTools.has('metadata-editor') && (
+          <div
+            className={`no-print ${
+              activeTool === 'metadata-editor' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+            }`}
+          >
+            <ErrorBoundary scopeLabel="Métadonnées PDF & CBZ">
+              <Suspense fallback={<ModuleLoadingFallback label="Métadonnées PDF & CBZ" />}>
+                <MetadataEditorModule onNotify={notify} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
 
-        <div
-          className={`no-print ${
-            activeTool === 'visual-compare' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
-          }`}
-        >
-          <VisualCompareModule onNotify={notify} />
-        </div>
+        {mountedTools.has('visual-compare') && (
+          <div
+            className={`no-print ${
+              activeTool === 'visual-compare' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+            }`}
+          >
+            <ErrorBoundary scopeLabel="Comparateur Avant / Après">
+              <Suspense fallback={<ModuleLoadingFallback label="Comparateur Avant / Après" />}>
+                <VisualCompareModule onNotify={notify} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
 
-        <div
-          className={
-            activeTool === 'comic-studio' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden no-print'
-          }
-        >
-          <ComicStudio
-            isActive={activeTool === 'comic-studio'}
-            pages={comicPages}
-            meta={comicMeta}
-            theme={theme}
-            onPagesChange={setComicPages}
-            onMetaChange={setComicMeta}
-            onNotify={notify}
-          />
-        </div>
+        {mountedTools.has('comic-studio') && (
+          <div
+            className={
+              activeTool === 'comic-studio' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden no-print'
+            }
+          >
+            <ErrorBoundary scopeLabel="Studio BD & Comics">
+              <Suspense fallback={<ModuleLoadingFallback label="Studio BD & Comics" />}>
+                <ComicStudio
+                  isActive={activeTool === 'comic-studio'}
+                  pages={comicPages}
+                  meta={comicMeta}
+                  theme={theme}
+                  onPagesChange={setComicPages}
+                  onMetaChange={setComicMeta}
+                  onNotify={notify}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        )}
       </main>
 
       {/* Notifications discrètes avec action Annuler */}
