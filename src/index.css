@@ -1,0 +1,497 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-ui-canvas: var(--ui-canvas);
+  --color-ui-sidebar: var(--ui-sidebar);
+  --color-ui-surface: var(--ui-surface);
+  --color-ui-surface-muted: var(--ui-surface-muted);
+  --color-ui-surface-hover: var(--ui-surface-hover);
+  --color-ui-border: var(--ui-border);
+  --color-ui-border-strong: var(--ui-border-strong);
+  --color-ui-ink: var(--ui-ink);
+  --color-ui-ink-muted: var(--ui-ink-muted);
+  --color-ui-accent: var(--ui-accent);
+  --color-ui-accent-hover: var(--ui-accent-hover);
+  --color-ui-accent-fg: var(--ui-accent-fg);
+  --color-ui-accent-text: var(--ui-accent-text);
+  --color-ui-accent-soft: var(--ui-accent-soft);
+}
+
+@layer base {
+  /* ==========================================
+     1. STUDIO (Défaut — actuel, raffiné)
+     ========================================== */
+  :root {
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --flip-ms: 700ms;
+    --safe-margin: 4mm;
+
+    --ui-canvas: #f1f5f9;
+    --ui-sidebar: #ffffff;
+    --ui-surface: #ffffff;
+    --ui-surface-muted: #f8fafc;
+    --ui-surface-hover: #f1f5f9;
+    --ui-border: #e2e8f0;
+    --ui-border-strong: #cbd5e1;
+    --ui-ink: #0f172a;
+    --ui-ink-muted: #475569;
+    --ui-accent: #d97706;
+    --ui-accent-hover: #b45309;
+    --ui-accent-fg: #ffffff;
+    --ui-accent-text: #b45309;
+    --ui-accent-soft: rgba(217, 119, 6, 0.12);
+    --ui-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --ui-btn-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    --ui-canvas-pattern: none;
+    --ui-canvas-pattern-size: auto;
+    --ui-heading-tracking: -0.02em;
+  }
+
+  .dark {
+    --ui-canvas: #0b0e14;
+    --ui-sidebar: #10151f;
+    --ui-surface: #141923;
+    --ui-surface-muted: #18202e;
+    --ui-surface-hover: #233046;
+    --ui-border: #263247;
+    --ui-border-strong: #334155;
+    --ui-ink: #e8eef7;
+    --ui-ink-muted: #94a3b8;
+    --ui-accent: #f5b935;
+    --ui-accent-hover: #fbbf24;
+    --ui-accent-fg: #111111;
+    --ui-accent-text: #f5b935;
+    --ui-accent-soft: rgba(245, 185, 53, 0.15);
+    --ui-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --ui-btn-shadow: none;
+  }
+
+  /* ==========================================
+     2. PAPETERIE (Atelier d'édition moderne)
+     ========================================== */
+  html[data-ui-style="papeterie"] {
+    --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --radius-xl: 0.625rem;
+    --radius-lg: 0.4375rem;
+    --radius-md: 0.3125rem;
+    --ui-heading-tracking: -0.025em;
+
+    --ui-canvas: #f6f2ea;
+    --ui-sidebar: #fbf9f4;
+    --ui-surface: #fffdf9;
+    --ui-surface-muted: #f2ece0;
+    --ui-surface-hover: #eae2d3;
+    --ui-border: #e2d9c8;
+    --ui-border-strong: #cdc0aa;
+    --ui-ink: #1f1b16;
+    --ui-ink-muted: #645a4d;
+    --ui-accent: #a63a2b;
+    --ui-accent-hover: #8a2e21;
+    --ui-accent-fg: #ffffff;
+    --ui-accent-text: #943224;
+    --ui-accent-soft: rgba(166, 58, 43, 0.1);
+    --ui-card-shadow: 0 1px 2px rgba(38, 28, 16, 0.04), 0 6px 16px -6px rgba(38, 28, 16, 0.06);
+    --ui-btn-shadow: 0 1px 2px rgba(38, 28, 16, 0.14);
+    --ui-canvas-pattern: radial-gradient(rgba(74, 58, 38, 0.055) 0.75px, transparent 0.75px);
+    --ui-canvas-pattern-size: 20px 20px;
+  }
+
+  html.dark[data-ui-style="papeterie"] {
+    --ui-canvas: #151210;
+    --ui-sidebar: #1b1714;
+    --ui-surface: #211c18;
+    --ui-surface-muted: #2a241f;
+    --ui-surface-hover: #362e27;
+    --ui-border: #3a3129;
+    --ui-border-strong: #4f4338;
+    --ui-ink: #f3ede2;
+    --ui-ink-muted: #aea394;
+    --ui-accent: #df9458;
+    --ui-accent-hover: #eba46b;
+    --ui-accent-fg: #18120d;
+    --ui-accent-text: #e7a169;
+    --ui-accent-soft: rgba(223, 148, 88, 0.15);
+    --ui-card-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.35);
+    --ui-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --ui-canvas-pattern: radial-gradient(rgba(235, 218, 194, 0.045) 0.75px, transparent 0.75px);
+    --ui-canvas-pattern-size: 20px 20px;
+  }
+
+  /* ==========================================
+     3. COMICS (Roman graphique & Risographie)
+     Encre charbon neutre + Corail-Vermillon Riso
+     ========================================== */
+  html[data-ui-style="comics"] {
+    --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    --radius-xl: 0.5rem;
+    --radius-lg: 0.375rem;
+    --radius-md: 0.25rem;
+    --ui-heading-tracking: -0.03em;
+
+    --ui-canvas: #f5f3ec;
+    --ui-sidebar: #fcfbf7;
+    --ui-surface: #ffffff;
+    --ui-surface-muted: #f0ede3;
+    --ui-surface-hover: #e6e2d5;
+    --ui-border: #d5d0c3;
+    --ui-border-strong: #23242a;
+    --ui-ink: #16171c;
+    --ui-ink-muted: #52545e;
+    --ui-accent: #dc382c;
+    --ui-accent-hover: #be2b20;
+    --ui-accent-fg: #ffffff;
+    --ui-accent-text: #c92f24;
+    --ui-accent-soft: rgba(220, 56, 44, 0.1);
+    --ui-card-shadow: 3px 3px 0 rgba(22, 23, 28, 0.12);
+    --ui-btn-shadow: 2px 2px 0 rgba(22, 23, 28, 0.85);
+    --ui-canvas-pattern: radial-gradient(rgba(22, 23, 28, 0.085) 1px, transparent 1px);
+    --ui-canvas-pattern-size: 11px 11px;
+  }
+
+  html.dark[data-ui-style="comics"] {
+    --ui-canvas: #111114;
+    --ui-sidebar: #17171c;
+    --ui-surface: #1d1d24;
+    --ui-surface-muted: #25252e;
+    --ui-surface-hover: #2f2f3b;
+    --ui-border: #333340;
+    --ui-border-strong: #4d4d61;
+    --ui-ink: #f5f4f0;
+    --ui-ink-muted: #a1a1b0;
+    --ui-accent: #ff5b49;
+    --ui-accent-hover: #ff7161;
+    --ui-accent-fg: #120d0c;
+    --ui-accent-text: #ff6e5e;
+    --ui-accent-soft: rgba(255, 91, 73, 0.16);
+    --ui-card-shadow: 3px 3px 0 rgba(5, 5, 8, 0.9);
+    --ui-btn-shadow: 2px 2px 0 rgba(5, 5, 8, 0.95);
+    --ui-canvas-pattern: radial-gradient(rgba(255, 248, 240, 0.06) 1px, transparent 1px);
+    --ui-canvas-pattern-size: 11px 11px;
+  }
+
+  /* ==========================================
+     4. PIXEL (Studio néo-industriel / Rétro net)
+     Gris titane / OLED + Menthe-Turquoise technique
+     ========================================== */
+  html[data-ui-style="pixel"] {
+    --font-display: 'JetBrains Mono', ui-monospace, monospace;
+    --radius-xl: 0.25rem;
+    --radius-lg: 0.1875rem;
+    --radius-md: 0.125rem;
+    --ui-heading-tracking: -0.03em;
+
+    --ui-canvas: #ecefe9;
+    --ui-sidebar: #f6f8f4;
+    --ui-surface: #fbfcf9;
+    --ui-surface-muted: #eef1eb;
+    --ui-surface-hover: #e2e7dd;
+    --ui-border: #c5cec0;
+    --ui-border-strong: #798774;
+    --ui-ink: #131917;
+    --ui-ink-muted: #4b5952;
+    --ui-accent: #0f766e;
+    --ui-accent-hover: #0c5f59;
+    --ui-accent-fg: #ffffff;
+    --ui-accent-text: #0d6962;
+    --ui-accent-soft: rgba(15, 118, 110, 0.11);
+    --ui-card-shadow: 2px 2px 0 rgba(19, 25, 23, 0.1);
+    --ui-btn-shadow: 2px 2px 0 rgba(19, 25, 23, 0.32);
+    --ui-canvas-pattern:
+      linear-gradient(to right, rgba(19, 25, 23, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(19, 25, 23, 0.04) 1px, transparent 1px);
+    --ui-canvas-pattern-size: 18px 18px;
+  }
+
+  html.dark[data-ui-style="pixel"] {
+    --ui-canvas: #0a0f0e;
+    --ui-sidebar: #101716;
+    --ui-surface: #141e1c;
+    --ui-surface-muted: #1b2825;
+    --ui-surface-hover: #243531;
+    --ui-border: #273b36;
+    --ui-border-strong: #3b5851;
+    --ui-ink: #e7f4f0;
+    --ui-ink-muted: #8ea8a0;
+    --ui-accent: #2dd4bf;
+    --ui-accent-hover: #5eead4;
+    --ui-accent-fg: #071412;
+    --ui-accent-text: #2dd4bf;
+    --ui-accent-soft: rgba(45, 212, 191, 0.14);
+    --ui-card-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);
+    --ui-btn-shadow: 2px 2px 0 rgba(0, 0, 0, 0.85);
+    --ui-canvas-pattern:
+      linear-gradient(to right, rgba(45, 212, 191, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(45, 212, 191, 0.04) 1px, transparent 1px);
+    --ui-canvas-pattern-size: 18px 18px;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: var(--ui-heading-tracking);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
+  }
+}
+
+.ui-canvas-bg {
+  background-color: var(--ui-canvas);
+  background-image: var(--ui-canvas-pattern);
+  background-size: var(--ui-canvas-pattern-size);
+}
+
+.ui-card {
+  box-shadow: var(--ui-card-shadow);
+}
+
+html[data-ui-style="comics"] .ui-card {
+  border-color: var(--ui-border-strong);
+}
+
+.ui-btn-primary {
+  background-color: var(--ui-accent);
+  color: var(--ui-accent-fg);
+  box-shadow: var(--ui-btn-shadow);
+  transition: background-color 140ms ease, transform 100ms ease, box-shadow 100ms ease, opacity 140ms ease;
+}
+
+.ui-btn-primary:hover:not(:disabled) {
+  background-color: var(--ui-accent-hover);
+}
+
+.ui-btn-primary:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+html[data-ui-style="pixel"] .ui-btn-primary,
+html[data-ui-style="pixel"] .ui-card,
+html[data-ui-style="comics"] .ui-card {
+  transition-duration: 100ms;
+}
+
+/* ==========================================
+   FLIPBOOK 3D ENGINE (Fidèle à bd-studio.html)
+   ========================================== */
+.book-wrapper {
+  perspective: 2400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.book {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform var(--flip-ms) cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+.book.closed-front { transform: translateX(-25%); }
+.book.open         { transform: translateX(0); }
+.book.closed-back  { transform: translateX(25%); }
+
+.book-sheet {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform var(--flip-ms) cubic-bezier(0.645, 0.045, 0.355, 1);
+  cursor: pointer;
+}
+.book-sheet.flipped { transform: rotateY(-180deg); }
+
+.book-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+}
+.book-face.front { border-radius: 0 5px 5px 0; }
+.book-face.back  { transform: rotateY(180deg); border-radius: 5px 0 0 5px; }
+
+.book-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.book-face.front::after,
+.book-face.back::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  pointer-events: none;
+}
+.book-face.front::after {
+  left: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.08) 45%, transparent);
+}
+.book-face.back::after {
+  right: 0;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.08) 45%, transparent);
+}
+
+/* Mode Manga (droite -> gauche) */
+.rtl-book .book.closed-front { transform: translateX(25%); }
+.rtl-book .book.closed-back  { transform: translateX(-25%); }
+.rtl-book .book-sheet { left: 0; transform-origin: right center; }
+.rtl-book .book-sheet.flipped { transform: rotateY(180deg); }
+.rtl-book .book-face.front { border-radius: 5px 0 0 5px; }
+.rtl-book .book-face.back  { border-radius: 0 5px 5px 0; }
+.rtl-book .book-face.front::after {
+  left: auto;
+  right: 0;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.08) 45%, transparent);
+}
+.rtl-book .book-face.back::after {
+  right: auto;
+  left: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.08) 45%, transparent);
+}
+
+/* ==========================================
+   APERÇU & IMPRESSION LIVRET A5 / A4
+   ========================================== */
+.print-sheet {
+  background: #ffffff;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.35);
+  position: relative;
+  overflow: hidden;
+}
+.print-sheet.booklet-sheet {
+  width: min(86vw, 840px);
+  aspect-ratio: 297 / 210;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.print-sheet.full-sheet {
+  width: min(82vw, 520px);
+  aspect-ratio: 210 / 297;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--safe-margin);
+}
+.print-half {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--safe-margin);
+}
+.print-sheet img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.fold-mark-top,
+.fold-mark-bottom {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  height: 5mm;
+  background: #94a3b8;
+  z-index: 10;
+  pointer-events: none;
+}
+.fold-mark-top { top: 0; }
+.fold-mark-bottom { bottom: 0; }
+
+.no-print-margin {
+  --safe-margin: 0mm;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book,
+  .book-sheet {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Impression propre : cache toute l'interface sauf les feuilles d'impression */
+@media print {
+  html,
+  body,
+  #root,
+  .ui-canvas-bg {
+    background: #ffffff !important;
+    background-image: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  .sheet-block {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+  .sheet-block:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .print-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+  .print-sheet.booklet-sheet {
+    width: 297mm !important;
+    height: 209.5mm !important;
+    aspect-ratio: auto !important;
+  }
+  .print-sheet.full-sheet {
+    width: 210mm !important;
+    height: 296.5mm !important;
+    aspect-ratio: auto !important;
+  }
+  .blank-slot {
+    border: none !important;
+    color: transparent !important;
+  }
+}

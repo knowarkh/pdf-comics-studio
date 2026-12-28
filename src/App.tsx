@@ -1,0 +1,582 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  BookOpen,
+  CheckCircle2,
+  FileImage,
+  Files,
+  Image as ImageIcon,
+  Info,
+  Lock,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Scissors,
+  SlidersHorizontal,
+  Stamp,
+  Tag,
+  X,
+  Zap,
+} from 'lucide-react';
+import type { ComicMeta, ComicPage, NotifyFn, ToastAction, ToastNotice, ToolId, UiStyle } from './types';
+import { createUid, revokeComicPages } from './utils/fileHelpers';
+import { AppearancePicker } from './components/AppearancePicker';
+import { BrandLogo } from './components/BrandLogo';
+import { ComicStudio } from './modules/ComicStudio/ComicStudio';
+import { MergePdfModule } from './modules/MergePdfModule';
+import { OrganizePdfModule } from './modules/OrganizePdfModule';
+import { PdfStampModule } from './modules/PdfStampModule';
+import { ImagesToPdfModule } from './modules/ImagesToPdfModule';
+import { PdfToImagesModule } from './modules/PdfToImagesModule';
+import { ImageOptimizerModule } from './modules/ImageOptimizerModule';
+import { MetadataEditorModule } from './modules/MetadataEditorModule';
+import { VisualCompareModule } from './modules/VisualCompareModule';
+
+interface NavItem {
+  id: ToolId;
+  label: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    id: 'merge-pdf',
+    label: 'Fusionner des PDF',
+    subtitle: 'Assembler plusieurs PDF',
+    icon: Files,
+  },
+  {
+    id: 'organize-pdf',
+    label: 'Organiser / Découper PDF',
+    subtitle: 'Pivoter, supprimer, extraire',
+    icon: Scissors,
+  },
+  {
+    id: 'pdf-stamp',
+    label: 'Numérotation & Filigrane',
+    subtitle: 'Folios reliure & tampon PDF',
+    icon: Stamp,
+  },
+  {
+    id: 'images-to-pdf',
+    label: 'Images → PDF',
+    subtitle: 'A4, A5, Comic US ou adapté',
+    icon: ImageIcon,
+  },
+  {
+    id: 'pdf-to-images',
+    label: 'PDF → Images / CBZ',
+    subtitle: 'PNG, JPG, WebP, ZIP ou BD',
+    icon: FileImage,
+  },
+  {
+    id: 'image-optimizer',
+    label: 'Optimiseur d’images',
+    subtitle: 'Convertir & alléger par lot',
+    icon: Zap,
+  },
+  {
+    id: 'metadata-editor',
+    label: 'Métadonnées PDF & CBZ',
+    subtitle: 'Propriétés & ComicInfo.xml',
+    icon: Tag,
+  },
+  {
+    id: 'visual-compare',
+    label: 'Comparateur Avant / Après',
+    subtitle: 'Rideau, fondu & différences',
+    icon: SlidersHorizontal,
+  },
+  {
+    id: 'comic-studio',
+    label: 'Studio BD & Comics',
+    subtitle: 'Organiser, Flipbook 3D, Livret A5',
+    icon: BookOpen,
+  },
+];
+
+export default function App() {
+  const [activeTool, setActiveTool] = useState<ToolId>('merge-pdf');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('pdf-comics-sidebar-collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem('bd-pdf-studio-theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'dark';
+  });
+
+  const [uiStyle, setUiStyle] = useState<UiStyle>(() => {
+    try {
+      const saved = localStorage.getItem('pdf-comics-ui-style');
+      if (saved === 'studio' || saved === 'papeterie' || saved === 'comics' || saved === 'pixel') {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'studio';
+  });
+
+  // État partagé du Studio BD & passerelles entre modules
+  const [comicPages, setComicPages] = useState<ComicPage[]>([]);
+  const [comicMeta, setComicMeta] = useState<ComicMeta>({
+    title: 'Ma BD / Comic Book',
+    badge: 'BD',
+    rtl: false,
+  });
+  const [incomingPdfToOrganize, setIncomingPdfToOrganize] = useState<{
+    file: File;
+    token: number;
+  } | null>(null);
+  const [incomingImagesForPdf, setIncomingImagesForPdf] = useState<{
+    files: File[];
+    token: number;
+  } | null>(null);
+
+  const comicPagesRef = useRef<ComicPage[]>([]);
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
+  const [toasts, setToasts] = useState<ToastNotice[]>([]);
+
+  useEffect(() => {
+    comicPagesRef.current = comicPages;
+  }, [comicPages]);
+
+  useEffect(() => {
+    return () => {
+      revokeComicPages(comicPagesRef.current);
+      toastTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+      toastTimersRef.current.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      localStorage.setItem('bd-pdf-studio-theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.uiStyle = uiStyle;
+    try {
+      localStorage.setItem('pdf-comics-ui-style', uiStyle);
+    } catch {
+      // ignore storage errors
+    }
+  }, [uiStyle]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pdf-comics-sidebar-collapsed', sidebarCollapsed ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
+  const dismissToast = useCallback((id: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const notify: NotifyFn = useCallback(
+    (type: 'success' | 'error' | 'info', message: string, action?: ToastAction) => {
+      const id = createUid('toast');
+      setToasts((prev) => [...prev.slice(-2), { id, type, message, action }]);
+      const duration = action ? 6500 : 4200;
+      const timerId = window.setTimeout(() => {
+        toastTimersRef.current.delete(id);
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, duration);
+      toastTimersRef.current.set(id, timerId);
+    },
+    []
+  );
+
+  // Passerelles directes entre modules
+  const handleSendPagesToStudio = useCallback(
+    (incomingPages: ComicPage[], suggestedTitle: string) => {
+      setComicPages((prev) => {
+        revokeComicPages(prev);
+        return incomingPages;
+      });
+      if (suggestedTitle) {
+        setComicMeta((prev) => ({ ...prev, title: suggestedTitle }));
+      }
+      setActiveTool('comic-studio');
+      notify(
+        'success',
+        `${incomingPages.length} page${incomingPages.length > 1 ? 's' : ''} envoyée${incomingPages.length > 1 ? 's' : ''} dans le Studio BD.`
+      );
+    },
+    [notify]
+  );
+
+  const handleSendMergedToOrganize = useCallback(
+    (file: File) => {
+      setIncomingPdfToOrganize({ file, token: Date.now() });
+      setActiveTool('organize-pdf');
+      notify('success', `"${file.name}" ouvert dans Organiser / Découper PDF.`);
+    },
+    [notify]
+  );
+
+  const handleSendOptimizedToImagesPdf = useCallback(
+    (files: File[]) => {
+      setIncomingImagesForPdf({ files, token: Date.now() });
+      setActiveTool('images-to-pdf');
+      notify(
+        'success',
+        `${files.length} image${files.length > 1 ? 's' : ''} envoyée${files.length > 1 ? 's' : ''} dans Images → PDF.`
+      );
+    },
+    [notify]
+  );
+
+  const renderSidebarContent = (collapsed: boolean, isMobileDrawer = false) => (
+    <div className="flex flex-col h-full bg-ui-sidebar border-r border-ui-border">
+      {/* Marque + bouton repli desktop */}
+      <div
+        className={`h-14 flex items-center border-b border-ui-border shrink-0 ${
+          collapsed ? 'justify-center px-2' : 'justify-between px-4'
+        }`}
+      >
+        {!collapsed && (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <BrandLogo size="md" />
+            <div className="min-w-0 leading-none">
+              <div className="font-display font-extrabold text-[15px] tracking-tight text-ui-ink truncate">
+                PDF &amp; Comics
+              </div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-ui-accent-text mt-1">
+                Studio
+              </div>
+            </div>
+          </div>
+        )}
+
+        {isMobileDrawer ? (
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Fermer le menu"
+            className="p-1.5 rounded-lg text-ui-ink-muted hover:text-ui-ink cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            title={collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'}
+            aria-label={collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'}
+            className="p-1.5 rounded-lg text-ui-ink-muted hover:text-ui-ink hover:bg-ui-surface-hover transition-colors cursor-pointer shrink-0"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
+          </button>
+        )}
+      </div>
+
+      {/* Navigation des modules */}
+      <nav
+        aria-label="Outils PDF & Comics Studio"
+        className={`flex-1 overflow-y-auto space-y-0.5 ${collapsed ? 'p-2' : 'p-2.5'}`}
+      >
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = activeTool === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              title={collapsed ? `${item.label} — ${item.subtitle}` : undefined}
+              onClick={() => {
+                setActiveTool(item.id);
+                setMobileMenuOpen(false);
+              }}
+              className={`w-full rounded-xl flex transition-colors cursor-pointer ${
+                collapsed
+                  ? 'justify-center items-center py-2.5 px-2 relative'
+                  : 'text-left px-3 py-2 items-start gap-2.5'
+              } ${
+                active
+                  ? 'bg-ui-accent-soft text-ui-accent-text'
+                  : 'text-ui-ink hover:bg-ui-surface-hover'
+              }`}
+            >
+              <Icon
+                className={`w-4 h-4 shrink-0 ${collapsed ? '' : 'mt-0.5'} ${
+                  active ? 'text-ui-accent-text' : 'text-ui-ink-muted'
+                }`}
+              />
+              {!collapsed && (
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold leading-snug truncate">{item.label}</span>
+                    {item.id === 'comic-studio' && comicPages.length > 0 && (
+                      <span className="text-[11px] font-mono-num font-semibold opacity-80 shrink-0">
+                        {comicPages.length}p
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-ui-ink-muted truncate mt-0.5">
+                    {item.subtitle}
+                  </div>
+                </div>
+              )}
+              {collapsed && item.id === 'comic-studio' && comicPages.length > 0 && (
+                <span className="absolute top-1 right-1 text-[9px] font-mono-num font-bold text-ui-accent-text">
+                  {comicPages.length}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Bas de barre latérale : Sélecteur Apparence moderne + Badge 100 % local */}
+      <div
+        className={`border-t border-ui-border space-y-2 shrink-0 ${
+          collapsed ? 'p-2 flex flex-col items-center' : 'p-3'
+        }`}
+      >
+        <AppearancePicker
+          uiStyle={uiStyle}
+          theme={theme}
+          onStyleChange={setUiStyle}
+          onThemeChange={setTheme}
+          variant={collapsed ? 'collapsed' : 'sidebar'}
+        />
+
+        <div
+          title="100 % local dans votre navigateur"
+          className={`flex items-center text-[11px] text-ui-ink-muted ${
+            collapsed ? 'justify-center py-1' : 'px-1.5 py-0.5 gap-2'
+          }`}
+        >
+          <Lock className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          {!collapsed && <span className="truncate">100 % local dans votre navigateur</span>}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="h-[100dvh] w-full flex flex-col lg:flex-row overflow-hidden ui-canvas-bg text-ui-ink">
+      {/* En-tête mobile uniquement */}
+      <header className="no-print relative z-30 lg:hidden h-14 px-4 flex items-center justify-between border-b border-ui-border bg-ui-sidebar shrink-0">
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          aria-label="Ouvrir le menu des outils"
+          className="p-2 -ml-2 rounded-lg text-ui-ink hover:bg-ui-surface-hover cursor-pointer"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+
+        <div className="flex items-center gap-2 min-w-0">
+          <BrandLogo size="sm" />
+          <span className="font-display font-extrabold text-sm tracking-tight text-ui-ink whitespace-nowrap">
+            PDF &amp; Comics Studio
+          </span>
+        </div>
+
+        <AppearancePicker
+          uiStyle={uiStyle}
+          theme={theme}
+          onStyleChange={setUiStyle}
+          onThemeChange={setTheme}
+          variant="mobile"
+        />
+      </header>
+
+      {/* Barre latérale fixe desktop (repliable) */}
+      <aside
+        className={`no-print relative z-30 hidden lg:block shrink-0 h-full transition-[width] duration-200 ${
+          sidebarCollapsed ? 'w-[68px]' : 'w-[264px]'
+        }`}
+      >
+        {renderSidebarContent(sidebarCollapsed, false)}
+      </aside>
+
+      {/* Tiroir mobile */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="no-print lg:hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-[272px] max-w-[85vw] h-full shadow-2xl"
+          >
+            {renderSidebarContent(false, true)}
+          </div>
+        </div>
+      )}
+
+      {/* Espace de travail principal : tous les modules restent montés pour conserver leur état */}
+      <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        <div
+          className={`no-print ${
+            activeTool === 'merge-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+          }`}
+        >
+          <MergePdfModule
+            onSendToOrganize={handleSendMergedToOrganize}
+            onNotify={notify}
+          />
+        </div>
+
+        <div
+          className={`no-print ${
+            activeTool === 'organize-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+          }`}
+        >
+          <OrganizePdfModule incomingPdf={incomingPdfToOrganize} onNotify={notify} />
+        </div>
+
+        <div
+          className={`no-print ${
+            activeTool === 'pdf-stamp' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+          }`}
+        >
+          <PdfStampModule onNotify={notify} />
+        </div>
+
+        <div
+          className={`no-print ${
+            activeTool === 'images-to-pdf' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+          }`}
+        >
+          <ImagesToPdfModule incomingFiles={incomingImagesForPdf} onNotify={notify} />
+        </div>
+
+        <div
+          className={`no-print ${
+            activeTool === 'pdf-to-images' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+          }`}
+        >
+          <PdfToImagesModule onSendToStudio={handleSendPagesToStudio} onNotify={notify} />
+        </div>
+
+        <div
+          className={`no-print ${
+            activeTool === 'image-optimizer' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+          }`}
+        >
+          <ImageOptimizerModule
+            onSendToImagesPdf={handleSendOptimizedToImagesPdf}
+            onSendToStudio={handleSendPagesToStudio}
+            onNotify={notify}
+          />
+        </div>
+
+        <div
+          className={`no-print ${
+            activeTool === 'metadata-editor' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+          }`}
+        >
+          <MetadataEditorModule onNotify={notify} />
+        </div>
+
+        <div
+          className={`no-print ${
+            activeTool === 'visual-compare' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden'
+          }`}
+        >
+          <VisualCompareModule onNotify={notify} />
+        </div>
+
+        <div
+          className={
+            activeTool === 'comic-studio' ? 'flex flex-col flex-1 min-h-0 h-full' : 'hidden no-print'
+          }
+        >
+          <ComicStudio
+            isActive={activeTool === 'comic-studio'}
+            pages={comicPages}
+            meta={comicMeta}
+            theme={theme}
+            onPagesChange={setComicPages}
+            onMetaChange={setComicMeta}
+            onNotify={notify}
+          />
+        </div>
+      </main>
+
+      {/* Notifications discrètes avec action Annuler */}
+      {toasts.length > 0 && (
+        <div className="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-md pointer-events-none">
+          {toasts.map((toast) => (
+            <div
+              key={toast.id}
+              className={`pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-semibold shadow-xl bg-ui-surface ${
+                toast.type === 'success'
+                  ? 'border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+                  : toast.type === 'error'
+                    ? 'border-rose-500/50 text-rose-700 dark:text-rose-300'
+                    : 'border-sky-500/50 text-sky-700 dark:text-sky-300'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                {toast.type === 'error' && <AlertCircle className="w-4 h-4 shrink-0" />}
+                {toast.type === 'info' && <Info className="w-4 h-4 shrink-0" />}
+                <span className="truncate">{toast.message}</span>
+              </div>
+
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.onClick();
+                    dismissToast(toast.id);
+                  }}
+                  className="px-2.5 py-1 rounded-md ui-btn-primary font-bold cursor-pointer shrink-0"
+                >
+                  {toast.action.label}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
