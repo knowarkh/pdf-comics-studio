@@ -493,10 +493,10 @@ export default function App() {
                     selectTool(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`relative w-full rounded-xl flex items-center transition-colors cursor-pointer ${
+                  className={`relative w-full rounded-xl flex transition-colors cursor-pointer ${
                     collapsed
-                      ? 'justify-center py-2 px-2'
-                      : 'text-left px-2.5 py-1.5 gap-2.5'
+                      ? 'justify-center items-center py-2 px-2'
+                      : 'text-left px-2.5 py-1.5 items-start gap-2.5'
                   } ${
                     active
                       ? 'bg-ui-accent-soft text-ui-accent-text'
@@ -507,20 +507,25 @@ export default function App() {
                     <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-ui-accent" />
                   )}
                   <Icon
-                    className={`w-4 h-4 shrink-0 ${
+                    className={`w-4 h-4 shrink-0 ${collapsed ? '' : 'mt-0.5'} ${
                       active ? 'text-ui-accent-text' : 'text-ui-ink-muted'
                     }`}
                   />
                   {!collapsed && (
-                    <div className="min-w-0 flex-1 flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold leading-snug truncate">
-                        {item.label}
-                      </span>
-                      {item.id === 'comic-studio' && comicPages.length > 0 && (
-                        <span className="text-[11px] font-mono-num font-bold opacity-85 shrink-0">
-                          {comicPages.length}p
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13px] font-bold leading-tight truncate">
+                          {item.label}
                         </span>
-                      )}
+                        {item.id === 'comic-studio' && comicPages.length > 0 && (
+                          <span className="text-[11px] font-mono-num font-bold opacity-85 shrink-0">
+                            {comicPages.length}p
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] leading-tight text-ui-ink-muted truncate mt-0.5">
+                        {item.subtitle}
+                      </div>
                     </div>
                   )}
                   {collapsed && item.id === 'comic-studio' && comicPages.length > 0 && (
