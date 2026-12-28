@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import JSZip from 'jszip';
-import { PDFDocument } from 'pdf-lib';
 import {
   BookOpen,
   Code2,
@@ -16,22 +14,25 @@ import type { NotifyFn } from '../types';
 import { useI18n } from '../i18n';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
-import {
-  EMPTY_COMIC_INFO,
-  buildComicInfoXml,
-  parseComicInfoXml,
-  sanitizeArchivePath,
-} from '../utils/comicInfoXml';
+import { EMPTY_COMIC_INFO, buildComicInfoXml } from '../utils/comicInfoXml';
 import type { ComicInfoForm } from '../utils/comicInfoXml';
 import {
-  IMAGE_EXT_REGEX,
   downloadBlob,
   formatBytes,
   isCbzFile,
   isPdfFile,
-  naturalCompare,
   slugifyFilename,
 } from '../utils/fileHelpers';
+import {
+  EMPTY_PDF_META,
+  MAX_CBZ_ENTRIES,
+  MetadataEngineError,
+  readCbzMetadata,
+  readPdfMetadata,
+  writeCbzMetadata,
+  writePdfMetadata,
+} from '../utils/metadataEngine';
+import type { PdfMetadataForm } from '../utils/metadataEngine';
 import {
   closePdfDocument,
   loadPdfDocument,
@@ -42,29 +43,6 @@ import {
 interface MetadataEditorModuleProps {
   onNotify: NotifyFn;
 }
-
-interface PdfMetadataForm {
-  title: string;
-  author: string;
-  subject: string;
-  keywords: string;
-  creator: string;
-  producer: string;
-}
-
-const EMPTY_PDF_META: PdfMetadataForm = {
-  title: '',
-  author: '',
-  subject: '',
-  keywords: '',
-  creator: '',
-  producer: '',
-};
-
-const MAX_CBZ_ARCHIVE_BYTES = 450 * 1024 * 1024;
-const MAX_CBZ_ENTRIES = 600;
-const MAX_COMIC_INFO_XML_BYTES = 2 * 1024 * 1024;
-const MAX_COVER_IMAGE_BYTES = 30 * 1024 * 1024;
 
 export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
   const { t, locale } = useI18n();
@@ -106,6 +84,31 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
   const xmlPreview = useMemo(() => buildComicInfoXml(comicForm), [comicForm]);
 
+  const formatMetadataError = (err: unknown, fallback: string): string => {
+    if (err instanceof MetadataEngineError) {
+      switch (err.code) {
+        case 'CBZ_TOO_LARGE':
+          return t('Archive CBZ trop volumineuse (> 450 Mo).', 'CBZ archive is too large (> 450 MB).');
+        case 'COMIC_INFO_TOO_LARGE':
+          return t(
+            'Fichier ComicInfo.xml anormalement volumineux (> 2 Mo).',
+            'ComicInfo.xml file is abnormally large (> 2 MB).'
+          );
+        case 'CBZ_TOO_MANY_ENTRIES':
+          return t(
+            `Archive trop volumineuse (${err.count ?? 0} fichiers détectés, maximum ${MAX_CBZ_ENTRIES}).`,
+            `Archive is too large (${err.count ?? 0} files detected, maximum ${MAX_CBZ_ENTRIES}).`
+          );
+        case 'CBZ_DECOMPRESSED_TOO_LARGE':
+          return t(
+            'Taille décompressée excessive (> 450 Mo). Opération interrompue pour protéger le navigateur.',
+            'Uncompressed size is too large (> 450 MB). Operation aborted to protect the browser.'
+          );
+      }
+    }
+    return err instanceof Error ? err.message : fallback;
+  };
+
   const handleLoadFile = async (incoming: FileList | File[]) => {
     const file = Array.from(incoming).find((f) => isPdfFile(f) || isCbzFile(f));
     if (!file) {
@@ -122,8 +125,8 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
     try {
       if (isPdfFile(file)) {
         const bytes = await file.arrayBuffer();
-        const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-        if (doc.isEncrypted) {
+        const result = await readPdfMetadata(bytes);
+        if (result.isEncrypted) {
           onNotify(
             'info',
             t(
@@ -133,30 +136,13 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
           );
         }
 
-        const rawKeywords = doc.getKeywords();
-        const keywordsStr = Array.isArray(rawKeywords)
-          ? rawKeywords.join(', ')
-          : typeof rawKeywords === 'string'
-            ? rawKeywords
-            : '';
-
-        const createdDate = doc.getCreationDate();
-        const modifiedDate = doc.getModificationDate();
         const dateLocale = locale === 'en' ? 'en-US' : 'fr-FR';
-
-        setPdfForm({
-          title: doc.getTitle() ?? '',
-          author: doc.getAuthor() ?? '',
-          subject: doc.getSubject() ?? '',
-          keywords: keywordsStr,
-          creator: doc.getCreator() ?? '',
-          producer: doc.getProducer() ?? '',
-        });
+        setPdfForm(result.form);
         setPdfDates({
-          created: createdDate ? createdDate.toLocaleDateString(dateLocale) : undefined,
-          modified: modifiedDate ? modifiedDate.toLocaleDateString(dateLocale) : undefined,
+          created: result.createdDate ? result.createdDate.toLocaleDateString(dateLocale) : undefined,
+          modified: result.modifiedDate ? result.modifiedDate.toLocaleDateString(dateLocale) : undefined,
         });
-        setPageCount(doc.getPageCount());
+        setPageCount(result.pageCount);
         setFileMode('pdf');
         setSourceFile(file);
 
@@ -180,62 +166,14 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
         setStatusMsg('');
       } else {
         // Mode CBZ
-        if (file.size > MAX_CBZ_ARCHIVE_BYTES) {
-          throw new Error(t('Archive CBZ trop volumineuse (> 450 Mo).', 'CBZ archive is too large (> 450 MB).'));
-        }
-        const zip = await JSZip.loadAsync(file);
-        const entries = Object.values(zip.files);
-        const imageEntries = entries
-          .filter((entry) => {
-            const norm = entry.name.replace(/\\/g, '/');
-            const leaf = norm.split('/').pop() || '';
-            return (
-              !entry.dir &&
-              !norm.startsWith('__MACOSX/') &&
-              !leaf.startsWith('.') &&
-              IMAGE_EXT_REGEX.test(leaf)
-            );
-          })
-          .sort((a, b) => naturalCompare(a.name, b.name));
-
-        const comicInfoEntry = entries.find(
-          (entry) => !entry.dir && /(^|\/)comicinfo\.xml$/i.test(entry.name.replace(/\\/g, '/'))
-        );
-
-        let parsed: ComicInfoForm;
-        if (comicInfoEntry) {
-          const xmlBytes = await comicInfoEntry.async('uint8array');
-          if (xmlBytes.byteLength > MAX_COMIC_INFO_XML_BYTES) {
-            throw new Error(
-              t(
-                'Fichier ComicInfo.xml anormalement volumineux (> 2 Mo).',
-                'ComicInfo.xml file is abnormally large (> 2 MB).'
-              )
-            );
-          }
-          const xmlText = new TextDecoder('utf-8').decode(xmlBytes);
-          parsed = parseComicInfoXml(xmlText, imageEntries.length);
-          setHasExistingComicInfo(true);
-        } else {
-          const cleanBase = file.name.replace(/\.cbz$/i, '').replace(/[_-]+/g, ' ').trim();
-          parsed = {
-            ...EMPTY_COMIC_INFO,
-            title: cleanBase,
-            series: cleanBase,
-            pageCount: imageEntries.length,
-          };
-          setHasExistingComicInfo(false);
+        const result = await readCbzMetadata(file);
+        if (result.coverBlob) {
+          setManagedCoverUrl(URL.createObjectURL(result.coverBlob));
         }
 
-        if (imageEntries.length > 0) {
-          const rawBlob = await imageEntries[0].async('blob');
-          if (rawBlob.size <= MAX_COVER_IMAGE_BYTES) {
-            setManagedCoverUrl(URL.createObjectURL(rawBlob));
-          }
-        }
-
-        setComicForm(parsed);
-        setPageCount(imageEntries.length);
+        setHasExistingComicInfo(result.hasExistingComicInfo);
+        setComicForm(result.comicForm);
+        setPageCount(result.pageCount);
         setFileMode('cbz');
         setSourceFile(file);
         setStatus('idle');
@@ -243,7 +181,9 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
       }
     } catch (err) {
       setStatus('error');
-      setStatusMsg(err instanceof Error ? err.message : t('Impossible de lire ce fichier.', 'Unable to read this file.'));
+      setStatusMsg(
+        formatMetadataError(err, t('Impossible de lire ce fichier.', 'Unable to read this file.'))
+      );
     }
   };
 
@@ -256,22 +196,8 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
 
     try {
       const bytes = await sourceFile.arrayBuffer();
-      const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-
-      doc.setTitle(pdfForm.title.trim());
-      doc.setAuthor(pdfForm.author.trim());
-      doc.setSubject(pdfForm.subject.trim());
-      const kwList = pdfForm.keywords
-        .split(/[,;]+/)
-        .map((k) => k.trim())
-        .filter(Boolean);
-      doc.setKeywords(kwList);
-      doc.setCreator(pdfForm.creator.trim());
-      doc.setProducer(pdfForm.producer.trim());
-      doc.setModificationDate(new Date());
-
       setProgress(85);
-      const outBytes = await doc.save();
+      const outBytes = await writePdfMetadata(bytes, pdfForm);
       const blob = pdfBytesToBlob(outBytes);
       const base = slugifyFilename(sourceFile.name.replace(/\.pdf$/i, ''), 'document');
       downloadBlob(blob, `${base}-meta.pdf`);
@@ -289,9 +215,10 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
       setStatus('error');
       setProgress(undefined);
       setStatusMsg(
-        err instanceof Error
-          ? err.message
-          : t('Erreur lors de la sauvegarde du PDF.', 'Error while saving the PDF.')
+        formatMetadataError(
+          err,
+          t('Erreur lors de la sauvegarde du PDF.', 'Error while saving the PDF.')
+        )
       );
     } finally {
       setSaving(false);
@@ -322,52 +249,7 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
     setProgress(10);
 
     try {
-      const sourceZip = await JSZip.loadAsync(sourceFile);
-      const outZip = new JSZip();
-
-      const keptEntries = Object.values(sourceZip.files).filter((entry) => {
-        const norm = entry.name.replace(/\\/g, '/');
-        if (entry.dir) return false;
-        if (norm.startsWith('__MACOSX/')) return false;
-        if (/(^|\/)comicinfo\.xml$/i.test(norm)) return false;
-        return true;
-      });
-
-      if (keptEntries.length > MAX_CBZ_ENTRIES) {
-        throw new Error(
-          t(
-            `Archive trop volumineuse (${keptEntries.length} fichiers détectés, maximum ${MAX_CBZ_ENTRIES}).`,
-            `Archive is too large (${keptEntries.length} files detected, maximum ${MAX_CBZ_ENTRIES}).`
-          )
-        );
-      }
-
-      let decompressedTotal = 0;
-      for (let i = 0; i < keptEntries.length; i++) {
-        const entry = keptEntries[i];
-        const safePath = sanitizeArchivePath(entry.name);
-        if (!safePath) continue;
-        const data = await entry.async('uint8array');
-        decompressedTotal += data.byteLength;
-        if (decompressedTotal > MAX_CBZ_ARCHIVE_BYTES) {
-          throw new Error(
-            t(
-              'Taille décompressée excessive (> 450 Mo). Opération interrompue pour protéger le navigateur.',
-              'Uncompressed size is too large (> 450 MB). Operation aborted to protect the browser.'
-            )
-          );
-        }
-        outZip.file(safePath, data, { compression: 'STORE' });
-        setProgress(10 + ((i + 1) / Math.max(1, keptEntries.length)) * 65);
-      }
-
-      outZip.file('ComicInfo.xml', xmlPreview, { compression: 'DEFLATE' });
-
-      const blob = await outZip.generateAsync(
-        { type: 'blob', compression: 'STORE' },
-        (meta) => setProgress(75 + meta.percent * 0.25)
-      );
-
+      const blob = await writeCbzMetadata(sourceFile, xmlPreview, setProgress);
       const base = slugifyFilename(
         comicForm.series || comicForm.title || sourceFile.name.replace(/\.cbz$/i, ''),
         'comic'
@@ -391,9 +273,10 @@ export function MetadataEditorModule({ onNotify }: MetadataEditorModuleProps) {
       setStatus('error');
       setProgress(undefined);
       setStatusMsg(
-        err instanceof Error
-          ? err.message
-          : t('Erreur lors de la mise à jour du .cbz.', 'Error while updating the .cbz archive.')
+        formatMetadataError(
+          err,
+          t('Erreur lors de la mise à jour du .cbz.', 'Error while updating the .cbz archive.')
+        )
       );
     } finally {
       setSaving(false);

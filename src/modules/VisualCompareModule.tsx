@@ -16,6 +16,7 @@ import type { NotifyFn } from '../types';
 import { useI18n } from '../i18n';
 import { formatBytes, isImageFile, isPdfFile, loadImageDimensions } from '../utils/fileHelpers';
 import { closePdfDocument, loadPdfDocument, renderPdfPageToBlob } from '../utils/pdfWorker';
+import { computeImageDiffBlob } from '../utils/pixelDiff';
 
 interface VisualCompareModuleProps {
   onNotify: NotifyFn;
@@ -35,15 +36,6 @@ interface RenderedSlot {
   width: number;
   height: number;
   isTempBlob: boolean;
-}
-
-function loadImageElement(src: string, errorMessage = 'Failed to decode image.'): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(errorMessage));
-    img.src = src;
-  });
 }
 
 export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
@@ -296,88 +288,14 @@ export function VisualCompareModule({ onNotify }: VisualCompareModuleProps) {
       if (cancelled) return;
       setComputingDiff(true);
       try {
-        const [imgA, imgB] = await Promise.all([
-          loadImageElement(renderA.url),
-          loadImageElement(renderB.url),
-        ]);
-        if (cancelled) return;
-
-        const maxW = 960;
-        const baseW = Math.max(imgA.naturalWidth, imgB.naturalWidth);
-        const baseH = Math.max(imgA.naturalHeight, imgB.naturalHeight);
-        const scale = baseW > maxW ? maxW / baseW : 1;
-        const w = Math.max(1, Math.round(baseW * scale));
-        const h = Math.max(1, Math.round(baseH * scale));
-
-        const canvasA = document.createElement('canvas');
-        const canvasB = document.createElement('canvas');
-        const canvasOut = document.createElement('canvas');
-        canvasA.width = canvasB.width = canvasOut.width = w;
-        canvasA.height = canvasB.height = canvasOut.height = h;
-
-        const ctxA = canvasA.getContext('2d');
-        const ctxB = canvasB.getContext('2d');
-        const ctxOut = canvasOut.getContext('2d');
-        if (!ctxA || !ctxB || !ctxOut) return;
-
-        // Dessin centré à l'échelle (object-contain) pour éviter toute déformation si ratios différents
-        const drawContain = (ctx: CanvasRenderingContext2D, img: HTMLImageElement) => {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, w, h);
-          const fit = Math.min(w / Math.max(1, img.naturalWidth), h / Math.max(1, img.naturalHeight));
-          const dw = img.naturalWidth * fit;
-          const dh = img.naturalHeight * fit;
-          ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        };
-
-        drawContain(ctxA, imgA);
-        drawContain(ctxB, imgB);
-
-        const dataA = ctxA.getImageData(0, 0, w, h).data;
-        const dataB = ctxB.getImageData(0, 0, w, h).data;
-        const outImg = ctxOut.createImageData(w, h);
-        const out = outImg.data;
-
-        let changedPixels = 0;
-        const totalPixels = w * h;
-        const threshold = 24;
-
-        for (let i = 0; i < dataA.length; i += 4) {
-          const dr = Math.abs(dataA[i] - dataB[i]);
-          const dg = Math.abs(dataA[i + 1] - dataB[i + 1]);
-          const db = Math.abs(dataA[i + 2] - dataB[i + 2]);
-          const delta = (dr + dg + db) / 3;
-
-          if (delta > threshold) {
-            changedPixels++;
-            // Corail-magenta vif proportionnel à l'écart
-            out[i] = 244;
-            out[i + 1] = 45;
-            out[i + 2] = 92;
-            out[i + 3] = 255;
-          } else {
-            // Fond grisé atténué pour situer la zone dans la page
-            const luma = Math.round((dataB[i] * 0.3 + dataB[i + 1] * 0.59 + dataB[i + 2] * 0.11) * 0.45 + 140);
-            out[i] = luma;
-            out[i + 1] = luma;
-            out[i + 2] = luma;
-            out[i + 3] = 255;
-          }
-        }
-
-        ctxOut.putImageData(outImg, 0, 0);
-        const blob = await new Promise<Blob | null>((resolve) =>
-          canvasOut.toBlob((b) => resolve(b), 'image/png')
-        );
-
-        canvasA.width = canvasB.width = canvasOut.width = 0;
-        canvasA.height = canvasB.height = canvasOut.height = 0;
-
-        if (!blob || cancelled) return;
-        const url = URL.createObjectURL(blob);
+        const result = await computeImageDiffBlob(renderA.url, renderB.url, {
+          isCancelled: () => cancelled,
+        });
+        if (!result || cancelled) return;
+        const url = URL.createObjectURL(result.blob);
         if (diffUrlRef.current) URL.revokeObjectURL(diffUrlRef.current);
         diffUrlRef.current = url;
-        setDiffResult({ url, percent: (changedPixels / Math.max(1, totalPixels)) * 100 });
+        setDiffResult({ url, percent: result.percent });
       } finally {
         if (!cancelled) setComputingDiff(false);
       }

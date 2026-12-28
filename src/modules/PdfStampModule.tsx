@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import type * as pdfjsLib from 'pdfjs-dist';
 import {
   ChevronLeft,
@@ -17,6 +16,26 @@ import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import { downloadBlob, formatBytes, isPdfFile, slugifyFilename } from '../utils/fileHelpers';
 import {
+  COLOR_MAP,
+  WATERMARK_PRESETS_EN,
+  WATERMARK_PRESETS_FR,
+  computeFolioSvgPosition,
+  computeLogicalPageNumber,
+  computeTotalDisplay,
+  computeWatermarkTilePositions,
+  formatFolio,
+  mmToPt,
+  resolveNumberPosition,
+  stampPdfBytes,
+  toWinAnsiSafe,
+} from '../utils/pdfStampEngine';
+import type {
+  ColorKey,
+  NumberFormat,
+  NumberPosition,
+  WatermarkLayout,
+} from '../utils/pdfStampEngine';
+import {
   closePdfDocument,
   loadPdfDocument,
   parsePageRange,
@@ -26,58 +45,6 @@ import {
 
 interface PdfStampModuleProps {
   onNotify: NotifyFn;
-}
-
-type NumberFormat = 'n' | 'n-total' | 'page-n' | 'page-n-total' | 'dash-n';
-type NumberPosition =
-  | 'bottom-center'
-  | 'bottom-right'
-  | 'bottom-left'
-  | 'bottom-mirror'
-  | 'top-center'
-  | 'top-right'
-  | 'top-left';
-
-type ColorKey = 'ink' | 'muted' | 'red' | 'blue' | 'amber' | 'white';
-
-const COLOR_MAP: Record<ColorKey, { label: string; labelEn: string; hex: string; rgb: [number, number, number] }> = {
-  ink: { label: 'Encre', labelEn: 'Ink', hex: '#1e293b', rgb: [0.118, 0.161, 0.231] },
-  muted: { label: 'Gris', labelEn: 'Gray', hex: '#64748b', rgb: [0.392, 0.455, 0.545] },
-  red: { label: 'Rouge', labelEn: 'Red', hex: '#dc2626', rgb: [0.863, 0.149, 0.149] },
-  blue: { label: 'Bleu', labelEn: 'Blue', hex: '#1d4ed8', rgb: [0.114, 0.306, 0.847] },
-  amber: { label: 'Ambre', labelEn: 'Amber', hex: '#b45309', rgb: [0.706, 0.325, 0.035] },
-  white: { label: 'Blanc', labelEn: 'White', hex: '#ffffff', rgb: [1, 1, 1] },
-};
-
-const WATERMARK_PRESETS_FR = ['BROUILLON', 'CONFIDENTIEL', 'SPÉCIMEN', 'NE PAS DIFFUSER'];
-const WATERMARK_PRESETS_EN = ['DRAFT', 'CONFIDENTIAL', 'SPECIMEN', 'DO NOT DISTRIBUTE'];
-
-/**
- * Normalise une chaîne pour l'encodage WinAnsi des polices standard PDF (pdf-lib).
- */
-function toWinAnsiSafe(input: string): string {
-  return input
-    .replace(/[\u00A0\u202F\u2009]/g, ' ')
-    .replace(/[’‘]/g, "'")
-    .replace(/[“”«»]/g, '"')
-    .replace(/[–—]/g, '-')
-    .replace(/…/g, '...')
-    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
-}
-
-function formatFolio(format: NumberFormat, pageNum: number, totalDisplay: number): string {
-  switch (format) {
-    case 'n':
-      return `${pageNum}`;
-    case 'n-total':
-      return `${pageNum} / ${totalDisplay}`;
-    case 'page-n':
-      return `Page ${pageNum}`;
-    case 'page-n-total':
-      return `Page ${pageNum} / ${totalDisplay}`;
-    case 'dash-n':
-      return `- ${pageNum} -`;
-  }
 }
 
 export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
@@ -104,7 +71,7 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
   const [enableWatermark, setEnableWatermark] = useState(true);
   const [watermarkText, setWatermarkText] = useState(() => t('BROUILLON', 'DRAFT'));
   const watermarkPresets = locale === 'en' ? WATERMARK_PRESETS_EN : WATERMARK_PRESETS_FR;
-  const [watermarkLayout, setWatermarkLayout] = useState<'center' | 'tiled'>('center');
+  const [watermarkLayout, setWatermarkLayout] = useState<WatermarkLayout>('center');
   const [watermarkAngle, setWatermarkAngle] = useState(-35);
   const [watermarkSize, setWatermarkSize] = useState(54);
   const [watermarkOpacity, setWatermarkOpacity] = useState(0.18);
@@ -255,109 +222,26 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
 
     try {
       const bytes = await pdfFile.arrayBuffer();
-      const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-      const fontRegular = await doc.embedFont(StandardFonts.Helvetica);
-      const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+      const { bytes: outBytes, processedPageCount } = await stampPdfBytes(bytes, {
+        enableNumbering,
+        numberFormat,
+        numberPosition,
+        startNumber,
+        skipCover,
+        numberFontSize,
+        numberMarginMm,
+        numberColor,
+        enableWatermark,
+        watermarkText,
+        watermarkLayout,
+        watermarkAngle,
+        watermarkSize,
+        watermarkOpacity,
+        watermarkColor,
+        pageRangeInput,
+        onProgress: setProgress,
+      });
 
-      const pages = doc.getPages();
-      const totalPages = pages.length;
-      const targetSet = new Set(parsePageRange(pageRangeInput, totalPages));
-
-      const marginPt = (numberMarginMm / 25.4) * 72;
-      const numCol = COLOR_MAP[numberColor].rgb;
-      const wmCol = COLOR_MAP[watermarkColor].rgb;
-
-      const totalDisplay = Math.max(
-        1,
-        startNumber + (skipCover ? Math.max(0, totalPages - 2) : totalPages - 1)
-      );
-
-      for (let i = 0; i < totalPages; i++) {
-        const pageNum1Based = i + 1;
-        setProgress(10 + ((i + 1) / Math.max(1, totalPages)) * 80);
-        if (!targetSet.has(pageNum1Based)) continue;
-
-        const page = pages[i];
-        const { width, height } = page.getSize();
-
-        // 1. Filigrane texte
-        if (enableWatermark && safeWatermark) {
-          const textWidth = fontBold.widthOfTextAtSize(safeWatermark, watermarkSize);
-          const textHeight = fontBold.heightAtSize(watermarkSize);
-          const rad = (watermarkAngle * Math.PI) / 180;
-          const cos = Math.cos(rad);
-          const sin = Math.sin(rad);
-
-          const drawCenteredWatermark = (cx: number, cy: number, size: number) => {
-            const tw = fontBold.widthOfTextAtSize(safeWatermark, size);
-            const th = fontBold.heightAtSize(size);
-            const x = cx - (tw / 2) * cos + (th / 3) * sin;
-            const y = cy - (tw / 2) * sin - (th / 3) * cos;
-            page.drawText(safeWatermark, {
-              x,
-              y,
-              size,
-              font: fontBold,
-              color: rgb(wmCol[0], wmCol[1], wmCol[2]),
-              opacity: watermarkOpacity,
-              rotate: degrees(watermarkAngle),
-            });
-          };
-
-          if (watermarkLayout === 'center') {
-            // Adapter automatiquement si le texte dépasse la diagonale de la page
-            const maxSpan = Math.hypot(width, height) * 0.72;
-            const effectiveSize =
-              textWidth > maxSpan ? Math.max(14, (watermarkSize * maxSpan) / textWidth) : watermarkSize;
-            drawCenteredWatermark(width / 2, height / 2, effectiveSize);
-          } else {
-            const tileSize = Math.max(14, Math.round(watermarkSize * 0.52));
-            const tileTw = fontBold.widthOfTextAtSize(safeWatermark, tileSize);
-            const stepX = Math.max(150, tileTw + 90);
-            const stepY = Math.max(120, textHeight + 95);
-            for (let y = stepY * 0.45; y < height + stepY * 0.4; y += stepY) {
-              for (let x = stepX * 0.35; x < width + stepX * 0.4; x += stepX) {
-                drawCenteredWatermark(x, y, tileSize);
-              }
-            }
-          }
-        }
-
-        // 2. Numérotation de pages
-        if (enableNumbering) {
-          if (skipCover && pageNum1Based === 1) continue;
-          const logicalNumber = skipCover ? startNumber + (pageNum1Based - 2) : startNumber + (pageNum1Based - 1);
-          const label = toWinAnsiSafe(formatFolio(numberFormat, logicalNumber, totalDisplay));
-          const labelWidth = fontRegular.widthOfTextAtSize(label, numberFontSize);
-
-          let resolvedPos: Exclude<NumberPosition, 'bottom-mirror'>;
-          if (numberPosition === 'bottom-mirror') {
-            // Pages impaires (recto) à droite, pages paires (verso) à gauche
-            resolvedPos = pageNum1Based % 2 === 1 ? 'bottom-right' : 'bottom-left';
-          } else {
-            resolvedPos = numberPosition;
-          }
-
-          let x = (width - labelWidth) / 2;
-          if (resolvedPos.endsWith('left')) x = marginPt;
-          if (resolvedPos.endsWith('right')) x = Math.max(marginPt, width - marginPt - labelWidth);
-
-          const isTop = resolvedPos.startsWith('top');
-          const y = isTop ? Math.max(marginPt, height - marginPt - numberFontSize) : marginPt;
-
-          page.drawText(label, {
-            x,
-            y,
-            size: numberFontSize,
-            font: fontRegular,
-            color: rgb(numCol[0], numCol[1], numCol[2]),
-            opacity: 0.92,
-          });
-        }
-      }
-
-      setProgress(95);
-      const outBytes = await doc.save();
       const blob = pdfBytesToBlob(outBytes);
       const baseName = slugifyFilename(pdfFile.name.replace(/\.pdf$/i, ''), 'document');
       downloadBlob(blob, `${baseName}-${t('annote', 'stamped')}.pdf`);
@@ -366,8 +250,8 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
       setProgress(undefined);
       setStatusMsg(
         t(
-          `PDF généré (${targetSet.size} page${targetSet.size > 1 ? 's' : ''} traitée${targetSet.size > 1 ? 's' : ''}, ${formatBytes(blob.size)}).`,
-          `PDF generated (${targetSet.size} page${targetSet.size > 1 ? 's' : ''} processed, ${formatBytes(blob.size)}).`
+          `PDF généré (${processedPageCount} page${processedPageCount > 1 ? 's' : ''} traitée${processedPageCount > 1 ? 's' : ''}, ${formatBytes(blob.size)}).`,
+          `PDF generated (${processedPageCount} page${processedPageCount > 1 ? 's' : ''} processed, ${formatBytes(blob.size)}).`
         )
       );
       onNotify(
@@ -390,26 +274,30 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
   // Calculs pour l'aperçu WYSIWYG sur la page active
   const previewInRange = selectedPages.has(previewPage);
   const previewShowNumber = enableNumbering && previewInRange && !(skipCover && previewPage === 1);
-  const previewTotalDisplay = Math.max(
-    1,
-    startNumber + (skipCover ? Math.max(0, pageCount - 2) : pageCount - 1)
-  );
+  const previewTotalDisplay = computeTotalDisplay(pageCount, startNumber, skipCover);
   const previewFolioLabel = formatFolio(
     numberFormat,
-    skipCover ? startNumber + (previewPage - 2) : startNumber + (previewPage - 1),
+    computeLogicalPageNumber(previewPage, startNumber, skipCover),
     previewTotalDisplay
   );
 
-  const resolvedPreviewPos: Exclude<NumberPosition, 'bottom-mirror'> =
-    numberPosition === 'bottom-mirror'
-      ? previewPage % 2 === 1
-        ? 'bottom-right'
-        : 'bottom-left'
-      : numberPosition;
-
+  const resolvedPreviewPos = resolveNumberPosition(numberPosition, previewPage);
   const previewHeightPt = previewImg?.heightPt || 842;
   const previewWidthPt = previewImg?.widthPt || 595;
-  const marginPt = (numberMarginMm / 25.4) * 72;
+  const marginPt = mmToPt(numberMarginMm);
+  const previewFolioSvg = computeFolioSvgPosition({
+    position: resolvedPreviewPos,
+    pageWidthPt: previewWidthPt,
+    pageHeightPt: previewHeightPt,
+    fontSizePt: numberFontSize,
+    marginPt,
+  });
+  const previewWatermarkTiles = computeWatermarkTilePositions({
+    pageWidthPt: previewWidthPt,
+    pageHeightPt: previewHeightPt,
+    textLength: watermarkText.trim().length,
+    watermarkSize,
+  });
 
   return (
     <div className="h-full flex flex-col">
@@ -905,58 +793,31 @@ export function PdfStampModule({ onNotify }: PdfStampModuleProps) {
                                 {watermarkText.trim()}
                               </text>
                             ) : (
-                              (() => {
-                                const tileSize = Math.max(14, Math.round(watermarkSize * 0.52));
-                                const stepX = Math.max(150, watermarkText.trim().length * tileSize * 0.65 + 80);
-                                const stepY = Math.max(120, tileSize + 95);
-                                const nodes: { x: number; y: number; key: string }[] = [];
-                                for (let y = stepY * 0.45; y < previewHeightPt + stepY * 0.4; y += stepY) {
-                                  for (let x = stepX * 0.35; x < previewWidthPt + stepX * 0.4; x += stepX) {
-                                    nodes.push({ x, y, key: `${Math.round(x)}-${Math.round(y)}` });
-                                  }
-                                }
-                                return nodes.map((n) => (
-                                  <text
-                                    key={n.key}
-                                    x={n.x}
-                                    y={n.y}
-                                    textAnchor="middle"
-                                    dominantBaseline="central"
-                                    fill={COLOR_MAP[watermarkColor].hex}
-                                    fillOpacity={watermarkOpacity}
-                                    fontFamily="Helvetica, Arial, sans-serif"
-                                    fontWeight="700"
-                                    fontSize={tileSize}
-                                    transform={`rotate(${-watermarkAngle} ${n.x} ${n.y})`}
-                                  >
-                                    {watermarkText.trim()}
-                                  </text>
-                                ));
-                              })()
+                              previewWatermarkTiles.nodes.map((n) => (
+                                <text
+                                  key={n.key}
+                                  x={n.x}
+                                  y={n.y}
+                                  textAnchor="middle"
+                                  dominantBaseline="central"
+                                  fill={COLOR_MAP[watermarkColor].hex}
+                                  fillOpacity={watermarkOpacity}
+                                  fontFamily="Helvetica, Arial, sans-serif"
+                                  fontWeight="700"
+                                  fontSize={previewWatermarkTiles.tileSize}
+                                  transform={`rotate(${-watermarkAngle} ${n.x} ${n.y})`}
+                                >
+                                  {watermarkText.trim()}
+                                </text>
+                              ))
                             )
                           )}
 
                           {previewShowNumber && (
                             <text
-                              x={
-                                resolvedPreviewPos.endsWith('left')
-                                  ? marginPt
-                                  : resolvedPreviewPos.endsWith('right')
-                                    ? Math.max(marginPt, previewWidthPt - marginPt)
-                                    : previewWidthPt / 2
-                              }
-                              y={
-                                resolvedPreviewPos.startsWith('top')
-                                  ? marginPt + numberFontSize
-                                  : Math.max(numberFontSize, previewHeightPt - marginPt)
-                              }
-                              textAnchor={
-                                resolvedPreviewPos.endsWith('left')
-                                  ? 'start'
-                                  : resolvedPreviewPos.endsWith('right')
-                                    ? 'end'
-                                    : 'middle'
-                              }
+                              x={previewFolioSvg.x}
+                              y={previewFolioSvg.y}
+                              textAnchor={previewFolioSvg.textAnchor}
                               fill={COLOR_MAP[numberColor].hex}
                               fillOpacity={0.92}
                               fontFamily="Helvetica, Arial, sans-serif"

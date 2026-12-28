@@ -16,6 +16,20 @@ import {
 import type { ComicMeta, ComicPage } from '../../types';
 import { useI18n } from '../../i18n';
 import { playFlipSound } from '../../utils/audio';
+import {
+  buildBookSlots,
+  clampZoomScale,
+  computeBookDimensions,
+  getBookStateClass,
+  getPageRatio,
+  getSheetZIndex,
+  getSpreadDescriptor,
+  getZoomImageSources,
+  isSpacerSlot,
+  sheetToSingleIndex,
+  singleToSheetIndex,
+  type BookSlot,
+} from '../../utils/flipbookMath';
 
 interface FlipbookReaderProps {
   isActive: boolean;
@@ -23,8 +37,6 @@ interface FlipbookReaderProps {
   meta: ComicMeta;
   onGoToOrganize: () => void;
 }
-
-type BookSlot = ComicPage | { spacer: true; id: string };
 
 export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: FlipbookReaderProps) {
   const { t } = useI18n();
@@ -49,23 +61,9 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
   const [fsChromeVisible, setFsChromeVisible] = useState(true);
   const [bookSize, setBookSize] = useState({ width: 640, height: 480 });
 
-  const pageRatio = useMemo(() => {
-    if (pages[0] && pages[0].w > 0 && pages[0].h > 0) {
-      return pages[0].w / pages[0].h;
-    }
-    return 2 / 3;
-  }, [pages]);
+  const pageRatio = useMemo(() => getPageRatio(pages), [pages]);
 
-  const bookPages: BookSlot[] = useMemo(() => {
-    if (pages.length === 0) return [];
-    const arr: BookSlot[] = [...pages];
-    if (arr.length >= 3 && arr.length % 2 === 1) {
-      arr.splice(arr.length - 1, 0, { spacer: true, id: 'spacer-inner' });
-    } else if (arr.length === 1) {
-      arr.push({ spacer: true, id: 'spacer-end' });
-    }
-    return arr;
-  }, [pages]);
+  const bookPages: BookSlot[] = useMemo(() => buildBookSlots(pages), [pages]);
 
   const totalSheets = bookPages.length / 2;
   const currentSheet = Math.min(rawSheet, totalSheets);
@@ -76,17 +74,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
     if (!stage || !stage.clientWidth) return;
     const availW = Math.max(240, stage.clientWidth - 116);
     const availH = Math.max(220, stage.clientHeight - 28);
-    const ratio = pageRatio * 2;
-    let w: number;
-    let h: number;
-    if (availW / availH > ratio) {
-      h = availH;
-      w = h * ratio;
-    } else {
-      w = availW;
-      h = w / ratio;
-    }
-    setBookSize({ width: Math.floor(w), height: Math.floor(h) });
+    setBookSize(computeBookDimensions(availW, availH, pageRatio));
   }, [pageRatio]);
 
   useEffect(() => {
@@ -141,7 +129,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
       e.preventDefault();
       const delta = e.deltaY < 0 ? 0.2 : -0.2;
       setZoomScale((prev) => {
-        const next = Math.min(3, Math.max(1, Number((prev + delta).toFixed(2))));
+        const next = clampZoomScale(prev, delta);
         if (next <= 1) setZoomPan({ x: 0, y: 0 });
         return next;
       });
@@ -225,10 +213,10 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
       if (zoomOpen) {
         if (e.key === 'Escape' || e.key.toLowerCase() === 'z') setZoomOpen(false);
         else if (e.key === '+' || e.key === '=') {
-          setZoomScale((s) => Math.min(3, Number((s + 0.25).toFixed(2))));
+          setZoomScale((s) => clampZoomScale(s, 0.25));
         } else if (e.key === '-') {
           setZoomScale((s) => {
-            const next = Math.max(1, Number((s - 0.25).toFixed(2)));
+            const next = clampZoomScale(s, -0.25);
             if (next === 1) setZoomPan({ x: 0, y: 0 });
             return next;
           });
@@ -258,35 +246,25 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
     const nextSingle = !singleMode;
     setSingleMode(nextSingle);
     if (nextSingle) {
-      setCurrentSingle(Math.min(pages.length - 1, currentSheet === 0 ? 0 : currentSheet * 2 - 1));
+      setCurrentSingle(sheetToSingleIndex(currentSheet, pages.length));
     } else {
-      setCurrentSheet(Math.min(totalSheets, Math.ceil(currentSingle / 2)));
+      setCurrentSheet(singleToSheetIndex(currentSingle, totalSheets));
     }
   };
 
-  const zoomImages = useMemo(() => {
-    if (!pages.length) return [];
-    if (singleMode) return [pages[currentSingle].src];
-    if (currentSheet === 0) {
-      const first = bookPages[0];
-      return first && !('spacer' in first) ? [first.src] : [];
-    }
-    if (currentSheet === totalSheets) {
-      const last = bookPages[bookPages.length - 1];
-      return last && !('spacer' in last) ? [last.src] : [];
-    }
-    const a = bookPages[currentSheet * 2 - 1];
-    const b = bookPages[currentSheet * 2];
-    const list: string[] = [];
-    if (meta.rtl) {
-      if (b && !('spacer' in b)) list.push(b.src);
-      if (a && !('spacer' in a)) list.push(a.src);
-    } else {
-      if (a && !('spacer' in a)) list.push(a.src);
-      if (b && !('spacer' in b)) list.push(b.src);
-    }
-    return list;
-  }, [pages, singleMode, currentSingle, currentSheet, totalSheets, bookPages, meta.rtl]);
+  const zoomImages = useMemo(
+    () =>
+      getZoomImageSources({
+        pages,
+        bookPages,
+        singleMode,
+        currentSingle,
+        currentSheet,
+        totalSheets,
+        rtl: meta.rtl,
+      }),
+    [pages, singleMode, currentSingle, currentSheet, totalSheets, bookPages, meta.rtl]
+  );
 
   const getLocalizedRoleLabel = (idx: number, total: number): string => {
     if (idx === 0) return t('Couverture', 'Cover');
@@ -328,18 +306,17 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
   let pageLabel: string;
   if (singleMode) {
     pageLabel = `${getLocalizedRoleLabel(currentSingle, pages.length)} (${currentSingle + 1}/${pages.length})`;
-  } else if (currentSheet === 0) {
-    pageLabel = t('Couverture', 'Cover');
-  } else if (currentSheet === totalSheets) {
-    pageLabel = t('4e de couverture', 'Back cover');
   } else {
-    const p1 = currentSheet * 2 - 1;
-    const p2 = currentSheet * 2;
-    const secondSlot = bookPages[p2];
-    pageLabel =
-      secondSlot && 'spacer' in secondSlot
-        ? t(`Page ${p1}`, `Page ${p1}`)
-        : t(`Pages ${p1} – ${p2}`, `Pages ${p1} – ${p2}`);
+    const spread = getSpreadDescriptor(currentSheet, totalSheets, bookPages);
+    if (spread.kind === 'cover') {
+      pageLabel = t('Couverture', 'Cover');
+    } else if (spread.kind === 'back-cover') {
+      pageLabel = t('4e de couverture', 'Back cover');
+    } else if (spread.kind === 'single-page') {
+      pageLabel = t(`Page ${spread.page}`, `Page ${spread.page}`);
+    } else {
+      pageLabel = t(`Pages ${spread.first} – ${spread.second}`, `Pages ${spread.first} – ${spread.second}`);
+    }
   }
 
   const navCount = singleMode ? pages.length : totalSheets + 1;
@@ -360,7 +337,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
   };
 
   const renderFaceSlot = (slot: BookSlot) => {
-    if ('spacer' in slot) {
+    if (isSpacerSlot(slot)) {
       return (
         <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 bg-ui-surface border-4 border-ui-border gap-3">
           {meta.badge && (
@@ -387,8 +364,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
     );
   };
 
-  const bookStateClass =
-    currentSheet === 0 ? 'closed-front' : currentSheet === totalSheets ? 'closed-back' : 'open';
+  const bookStateClass = getBookStateClass(currentSheet, totalSheets);
 
   const chromeOpacityClass =
     isFullscreen && !fsChromeVisible ? 'opacity-0 pointer-events-none' : 'opacity-100';
@@ -526,12 +502,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
             >
               {Array.from({ length: totalSheets }, (_, i) => {
                 const isFlipped = i < currentSheet;
-                const zIndex =
-                  i === movingSheet
-                    ? totalSheets + 20
-                    : i < currentSheet
-                      ? i + 1
-                      : totalSheets - i;
+                const zIndex = getSheetZIndex(i, currentSheet, totalSheets, movingSheet);
 
                 return (
                   <div
@@ -621,9 +592,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() =>
-                  setPresetZoom(Math.max(1, Number((zoomScale - 0.25).toFixed(2))))
-                }
+                onClick={() => setPresetZoom(clampZoomScale(zoomScale, -0.25))}
                 aria-label={t('Dézoomer', 'Zoom out')}
                 className="p-1.5 rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400 cursor-pointer"
               >
@@ -647,9 +616,7 @@ export function FlipbookReader({ isActive, pages, meta, onGoToOrganize }: Flipbo
 
               <button
                 type="button"
-                onClick={() =>
-                  setPresetZoom(Math.min(3, Number((zoomScale + 0.25).toFixed(2))))
-                }
+                onClick={() => setPresetZoom(clampZoomScale(zoomScale, 0.25))}
                 aria-label={t('Zoomer', 'Zoom in')}
                 className="p-1.5 rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400 cursor-pointer"
               >

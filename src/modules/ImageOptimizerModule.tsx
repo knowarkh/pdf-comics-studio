@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import JSZip from 'jszip';
 import {
   BookOpen,
   Columns2,
@@ -16,33 +15,25 @@ import { useI18n } from '../i18n';
 import { DropZone } from '../components/DropZone';
 import { ProgressBanner } from '../components/ProgressBanner';
 import {
-  convertImageToBlob,
   createUid,
   downloadBlob,
   formatBytes,
   isImageFile,
   loadImageDimensions,
   naturalCompare,
-  sanitizeFilename,
 } from '../utils/fileHelpers';
-
-type TargetFormat = 'image/webp' | 'image/jpeg' | 'image/png';
-
-interface OptimizerItem {
-  id: string;
-  file: File;
-  src: string;
-  name: string;
-  origW: number;
-  origH: number;
-  origSize: number;
-  outBlob?: Blob;
-  outUrl?: string;
-  outName?: string;
-  outW?: number;
-  outH?: number;
-  outSize?: number;
-}
+import {
+  buildOptimizedComicPages,
+  buildOptimizedFiles,
+  buildOptimizedZipBlob,
+  computeBatchTotals,
+  computeSavingsPercent,
+  reencodeOptimizerItems,
+  resolveEffectiveMaxDim,
+  type OptimizerItem,
+  type OutputFormat,
+  type ResizePreset,
+} from '../utils/imageOptimizerEngine';
 
 interface ImageOptimizerModuleProps {
   onSendToImagesPdf: (files: File[]) => void;
@@ -57,9 +48,9 @@ export function ImageOptimizerModule({
 }: ImageOptimizerModuleProps) {
   const { t } = useI18n();
   const [items, setItems] = useState<OptimizerItem[]>([]);
-  const [targetFormat, setTargetFormat] = useState<TargetFormat>('image/webp');
+  const [targetFormat, setTargetFormat] = useState<OutputFormat>('image/webp');
   const [quality, setQuality] = useState(82);
-  const [maxDimPreset, setMaxDimPreset] = useState<string>('0');
+  const [maxDimPreset, setMaxDimPreset] = useState<ResizePreset>('0');
   const [customMaxDim, setCustomMaxDim] = useState<number>(1600);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [statusMsg, setStatusMsg] = useState('');
@@ -97,17 +88,13 @@ export function ImageOptimizerModule({
   }, [compareId]);
 
   const getEffectiveMaxDim = useCallback((): number => {
-    if (maxDimPreset === 'custom') return Math.max(64, customMaxDim || 1600);
-    return Number(maxDimPreset) || 0;
+    return resolveEffectiveMaxDim(maxDimPreset, customMaxDim);
   }, [maxDimPreset, customMaxDim]);
-
-  const extFor = (mime: TargetFormat) =>
-    mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
 
   const optimizeList = useCallback(
     async (
       sourceItems: OptimizerItem[],
-      fmt: TargetFormat,
+      fmt: OutputFormat,
       qual: number,
       maxDim: number
     ) => {
@@ -116,63 +103,28 @@ export function ImageOptimizerModule({
       setStatus('loading');
       setProgress(0);
 
-      const ext = extFor(fmt);
-      const updated: OptimizerItem[] = [];
-      const createdUrls: string[] = [];
-
       try {
-        for (let i = 0; i < sourceItems.length; i++) {
-          if (runIdRef.current !== myRun) {
-            createdUrls.forEach((u) => URL.revokeObjectURL(u));
-            return;
-          }
-          const it = sourceItems[i];
-          setStatusMsg(
-            t(
-              `Optimisation ${i + 1} / ${sourceItems.length} : ${it.name}…`,
-              `Optimizing ${i + 1} / ${sourceItems.length}: ${it.name}…`
-            )
-          );
-          setProgress(((i + 1) / sourceItems.length) * 100);
-          const { blob, width, height } = await convertImageToBlob(
-            it.src,
-            fmt,
-            qual / 100,
-            maxDim > 0 ? maxDim : undefined
-          );
-          if (runIdRef.current !== myRun) {
-            createdUrls.forEach((u) => URL.revokeObjectURL(u));
-            return;
-          }
-          const outUrl = URL.createObjectURL(blob);
-          createdUrls.push(outUrl);
-          const safeOrig = sanitizeFilename(it.name, `image-${i + 1}`);
-          const base = safeOrig.replace(/\.[^.]+$/, '') || `image-${i + 1}`;
-          updated.push({
-            ...it,
-            outBlob: blob,
-            outUrl,
-            outName: `${base}.${ext}`,
-            outW: width,
-            outH: height,
-            outSize: blob.size,
-          });
-        }
-
-        if (runIdRef.current !== myRun) {
-          createdUrls.forEach((u) => URL.revokeObjectURL(u));
-          return;
-        }
-
-        // Libère les anciennes outUrls avant d'installer les nouvelles
-        sourceItems.forEach((old) => {
-          if (old.outUrl) URL.revokeObjectURL(old.outUrl);
+        const updated = await reencodeOptimizerItems({
+          items: sourceItems,
+          format: fmt,
+          quality: qual,
+          maxDim,
+          isCancelled: () => runIdRef.current !== myRun,
+          onProgress: (index, total, item) => {
+            setStatusMsg(
+              t(
+                `Optimisation ${index + 1} / ${total} : ${item.name}…`,
+                `Optimizing ${index + 1} / ${total}: ${item.name}…`
+              )
+            );
+            setProgress(((index + 1) / total) * 100);
+          },
         });
 
+        if (!updated || runIdRef.current !== myRun) return;
+
         setItems(updated);
-        const before = updated.reduce((a, b) => a + b.origSize, 0);
-        const after = updated.reduce((a, b) => a + (b.outSize || 0), 0);
-        const diffPct = before > 0 ? Math.round(((before - after) / before) * 100) : 0;
+        const { totalOrig: before, totalOut: after, savedPct: diffPct } = computeBatchTotals(updated);
 
         setStatus('success');
         setProgress(undefined);
@@ -183,7 +135,6 @@ export function ImageOptimizerModule({
           )
         );
       } catch (err) {
-        createdUrls.forEach((u) => URL.revokeObjectURL(u));
         if (runIdRef.current === myRun) {
           setStatus('error');
           setProgress(undefined);
@@ -305,20 +256,7 @@ export function ImageOptimizerModule({
     setProgress(50);
     setStatusMsg(t('Empaquetage de l’archive ZIP…', 'Packaging ZIP archive…'));
     try {
-      const zip = new JSZip();
-      const usedNames = new Set<string>();
-      ready.forEach((it) => {
-        let fname = it.outName!;
-        let counter = 2;
-        while (usedNames.has(fname)) {
-          const dot = fname.lastIndexOf('.');
-          fname = `${fname.slice(0, dot)}-${counter}${fname.slice(dot)}`;
-          counter++;
-        }
-        usedNames.add(fname);
-        zip.file(fname, it.outBlob!);
-      });
-      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      const blob = await buildOptimizedZipBlob(ready);
       const zipName = t('images-optimisees.zip', 'optimized-images.zip');
       downloadBlob(blob, zipName);
       setStatus('success');
@@ -348,34 +286,18 @@ export function ImageOptimizerModule({
   };
 
   const handleSendToImagesPdf = () => {
-    const ready = items.filter((it) => it.outBlob && it.outName);
-    if (!ready.length) return;
-    const files = ready.map(
-      (it) => new File([it.outBlob!], it.outName!, { type: it.outBlob!.type || targetFormat })
-    );
+    const files = buildOptimizedFiles(items, targetFormat);
+    if (!files.length) return;
     onSendToImagesPdf(files);
   };
 
   const handleSendToStudio = () => {
-    const ready = items.filter((it) => it.outBlob && it.outName);
-    if (!ready.length) return;
-    const comicPages: ComicPage[] = ready.map((it) => ({
-      id: createUid('optstudio'),
-      src: URL.createObjectURL(it.outBlob!),
-      name: it.outName!,
-      w: it.outW ?? it.origW,
-      h: it.outH ?? it.origH,
-      size: it.outBlob!.size,
-      file: it.outBlob!,
-      isObjectUrl: true,
-    }));
+    const comicPages = buildOptimizedComicPages(items);
+    if (!comicPages.length) return;
     onSendToStudio(comicPages, t('BD optimisée', 'Optimized comic'));
   };
 
-  const totalOrig = items.reduce((a, b) => a + b.origSize, 0);
-  const totalOut = items.reduce((a, b) => a + (b.outSize ?? b.origSize), 0);
-  const totalSavedPct =
-    totalOrig > 0 ? Math.round(((totalOrig - totalOut) / totalOrig) * 100) : 0;
+  const { totalOrig, totalOut, savedPct: totalSavedPct } = computeBatchTotals(items);
 
   const compareItem = compareId ? items.find((it) => it.id === compareId) || null : null;
 
@@ -437,7 +359,7 @@ export function ImageOptimizerModule({
           </label>
           <select
             value={targetFormat}
-            onChange={(e) => setTargetFormat(e.target.value as TargetFormat)}
+            onChange={(e) => setTargetFormat(e.target.value as OutputFormat)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
           >
             <option value="image/webp">
@@ -459,7 +381,7 @@ export function ImageOptimizerModule({
           <div className="flex items-center gap-1.5">
             <select
               value={maxDimPreset}
-              onChange={(e) => setMaxDimPreset(e.target.value)}
+              onChange={(e) => setMaxDimPreset(e.target.value as ResizePreset)}
               className="flex-1 min-w-0 px-3 py-2 text-sm rounded-lg border border-ui-border-strong bg-ui-surface-muted text-ui-ink"
             >
               <option value="0">{t('Taille originale', 'Original size')}</option>
@@ -616,8 +538,7 @@ export function ImageOptimizerModule({
               <tbody className="divide-y divide-ui-border">
                 {items.map((it) => {
                   const after = it.outSize ?? it.origSize;
-                  const pct =
-                    it.origSize > 0 ? Math.round(((it.origSize - after) / it.origSize) * 100) : 0;
+                  const pct = computeSavingsPercent(it.origSize, after);
 
                   return (
                     <tr
